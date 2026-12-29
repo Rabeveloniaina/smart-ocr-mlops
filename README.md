@@ -6,6 +6,10 @@ Pipeline de reconnaissance de texte manuscrit et déploiement MLOps.
 
 ## Architecture
 
+![Architecture complète du pipeline MLOps](docs/architecture_pipeline.png)
+
+> Schéma détaillé et description complète : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+
 Le projet implémente un cycle de vie MLOps complet :
 
 ```
@@ -14,6 +18,9 @@ Le projet implémente un cycle de vie MLOps complet :
      |                                                                        v
      +------------------- [Retraining (Evidently AI Drift)] <-----------------+
 ```
+
+- **Repository** : https://github.com/Rabeveloniaina/smart-ocr-mlops
+- **Déploiement final (Hugging Face Spaces)** : https://huggingface.co/spaces/Rabeveloniaina/smart-ocr-mlops
 
 ### Composants techniques
 
@@ -112,6 +119,7 @@ uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
 
 - Interface Web : [http://localhost:8000/](http://localhost:8000/)
 - Documentation Swagger : [http://localhost:8000/docs](http://localhost:8000/docs)
+- Le moteur **CRNN** est utilisé par défaut ; pour EasyOCR : `POST /predict?engine=easyocr` (ou `engine=crnn` explicitement).
 
 ### 4. Tests unitaires
 
@@ -124,3 +132,15 @@ pytest
 ```bash
 docker-compose up --build -d
 ```
+
+### 6. Déploiement Hugging Face Spaces (Gradio)
+
+Le dossier prêt à déployer se trouve dans [`hf-space/`](hf-space/). Guide complet : [`docs/DEPLOY_HUGGINGFACE.md`](docs/DEPLOY_HUGGINGFACE.md).
+
+```powershell
+.\.venv\Scripts\hf.exe auth login
+.\.venv\Scripts\hf.exe repo create Rabeveloniaina/smart-ocr-mlops --repo-type space --space-sdk gradio --public
+.\.venv\Scripts\hf.exe upload Rabeveloniaina/smart-ocr-mlops .\hf-space . --repo-type space
+```
+
+Application en ligne : https://huggingface.co/spaces/Rabeveloniaina/smart-ocr-mlops

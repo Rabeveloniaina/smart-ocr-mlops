@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Smart OCR MLOps — Architecture complète du pipeline</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1680px;
+    background: #070b14;
+    font-family: "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+    color: #e5e7eb;
+  }
+  .page {
+    width: 1680px;
+    padding: 44px 48px 40px;
+    background:
+      radial-gradient(1200px 500px at 12% -5%, rgba(99,102,241,.22), transparent 60%),
+      radial-gradient(1100px 500px at 92% 0%, rgba(16,185,129,.14), transparent 60%),
+      linear-gradient(150deg, #0b0f19 0%, #0e1322 45%, #12172b 100%);
+  }
+
+  /* ---------- Header ---------- */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 28px;
+    padding-bottom: 22px;
+    border-bottom: 1px solid rgba(148,163,184,.18);
+    margin-bottom: 30px;
+  }
+  .eyebrow {
+    font-size: 14px;
+    letter-spacing: .22em;
+    text-transform: uppercase;
+    color: #818cf8;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  h1 {
+    font-size: 40px;
+    line-height: 1.1;
+    font-weight: 800;
+    letter-spacing: -.02em;
+    color: #f8fafc;
+  }
+  h1 span {
+    background: linear-gradient(120deg, #a78bfa, #60a5fa 55%, #34d399);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .subtitle {
+    margin-top: 10px;
+    font-size: 17px;
+    color: #94a3b8;
+  }
+  .subtitle b { color: #cbd5e1; font-weight: 600; }
+  .badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+    max-width: 620px;
+  }
+  .badge {
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 13px;
+    border-radius: 999px;
+    border: 1px solid rgba(167,139,250,.35);
+    background: rgba(167,139,250,.12);
+    color: #c4b5fd;
+    white-space: nowrap;
+  }
+  .badge.blue { border-color: rgba(96,165,250,.38); background: rgba(96,165,250,.12); color: #93c5fd; }
+  .badge.green { border-color: rgba(52,211,153,.38); background: rgba(52,211,153,.12); color: #6ee7b7; }
+
+  /* ---------- Rows ---------- */
+  .row {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+  }
+  .row + .row { margin-top: 26px; }
+
+  .card {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    background: rgba(255,255,255,.035);
+    border: 1px solid rgba(148,163,184,.18);
+    border-radius: 18px;
+    padding: 20px 20px 18px;
+    box-shadow: 0 18px 40px rgba(0,0,0,.28);
+    backdrop-filter: blur(8px);
+  }
+  .card::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 3px;
+    border-radius: 18px 18px 0 0;
+    background: linear-gradient(90deg, #7c3aed, #3b82f6);
+    opacity: .9;
+  }
+  .card.green::before { background: linear-gradient(90deg, #059669, #34d399); }
+  .card.cyan::before { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+  .card.amber::before { background: linear-gradient(90deg, #d97706, #fbbf24); }
+  .card.pink::before { background: linear-gradient(90deg, #db2777, #f472b6); }
+  .card.violet::before { background: linear-gradient(90deg, #7c3aed, #c084fc); }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .step {
+    flex: 0 0 auto;
+    width: 28px; height: 28px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 9px;
+    background: rgba(99,102,241,.2);
+    border: 1px solid rgba(129,140,248,.45);
+    color: #c7d2fe;
+    font-weight: 800;
+    font-size: 14px;
+  }
+  .card.green .step { background: rgba(16,185,129,.18); border-color: rgba(52,211,153,.45); color: #a7f3d0; }
+  .card.cyan .step { background: rgba(14,165,233,.18); border-color: rgba(56,189,248,.45); color: #bae6fd; }
+  .card.amber .step { background: rgba(245,158,11,.16); border-color: rgba(251,191,36,.45); color: #fde68a; }
+  .card.pink .step { background: rgba(236,72,153,.16); border-color: rgba(244,114,182,.45); color: #fbcfe8; }
+  .card.violet .step { background: rgba(139,92,246,.18); border-color: rgba(192,132,252,.45); color: #e9d5ff; }
+
+  .card h2 {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    color: #f1f5f9;
+  }
+  .card .tagline {
+    font-size: 12.5px;
+    color: #94a3b8;
+    margin-bottom: 12px;
+    line-height: 1.45;
+  }
+  .card ul { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+  .card li {
+    position: relative;
+    padding-left: 15px;
+    font-size: 13.5px;
+    line-height: 1.42;
+    color: #cbd5e1;
+  }
+  .card li::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 7px;
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: #818cf8;
+  }
+  .card.green li::before { background: #34d399; }
+  .card.cyan li::before { background: #38bdf8; }
+  .card.amber li::before { background: #fbbf24; }
+  .card.pink li::before { background: #f472b6; }
+  .card.violet li::before { background: #c084fc; }
+  .card li b { color: #f1f5f9; font-weight: 600; }
+  code, .mono {
+    font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+    font-size: 12.5px;
+    color: #a5b4fc;
+    background: rgba(99,102,241,.12);
+    padding: 1px 5px;
+    border-radius: 5px;
+  }
+  .card.green code { color: #6ee7b7; background: rgba(16,185,129,.12); }
+  .card.cyan code { color: #7dd3fc; background: rgba(14,165,233,.12); }
+  .card.amber code { color: #fde68a; background: rgba(245,158,11,.12); }
+  .card.pink code { color: #f9a8d4; background: rgba(236,72,153,.12); }
+  .card.violet code { color: #d8b4fe; background: rgba(139,92,246,.12); }
+
+  .pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .pill {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 9px;
+    border-radius: 7px;
+    background: rgba(15,23,42,.75);
+    border: 1px solid rgba(148,163,184,.22);
+    color: #cbd5e1;
+  }
+
+  /* ---------- Arrows ---------- */
+  .arrow {
+    flex: 0 0 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #64748b;
+  }
+  .arrow svg { width: 30px; height: 24px; }
+  .arrow hl { color: #818cf8; }
+
+  /* ---------- Feedback loop ---------- */
+  .loop {
+    margin-top: 18px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 20px;
+    border-radius: 14px;
+    border: 1px dashed rgba(192,132,252,.45);
+    background: rgba(139,92,246,.08);
+    font-size: 14px;
+    color: #ddd6fe;
+  }
+  .loop .ico {
+    flex: 0 0 auto;
+    width: 34px; height: 34px;
+    border-radius: 10px;
+    background: rgba(139,92,246,.22);
+    border: 1px solid rgba(192,132,252,.45);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  .loop b { color: #f5f3ff; }
+  .loop .sep { color: #7c3aed; }
+
+  /* ---------- Links footer ---------- */
+  .links {
+    margin-top: 26px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+  .link-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 20px;
+    border-radius: 14px;
+    background: rgba(255,255,255,.04);
+    border: 1px solid rgba(148,163,184,.2);
+  }
+  .link-card.hf { border-color: rgba(251,191,36,.35); background: rgba(245,158,11,.07); }
+  .link-icon {
+    flex: 0 0 auto;
+    width: 40px; height: 40px;
+    border-radius: 11px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(99,102,241,.18);
+    border: 1px solid rgba(129,140,248,.4);
+    font-size: 18px;
+    color: #c7d2fe;
+    font-weight: 800;
+  }
+  .link-card.hf .link-icon {
+    background: rgba(245,158,11,.16);
+    border-color: rgba(251,191,36,.45);
+    color: #fde68a;
+  }
+  .link-label {
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: .12em;
+    color: #94a3b8;
+    font-weight: 700;
+    margin-bottom: 3px;
+  }
+  .link-value {
+    font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+    font-size: 14.5px;
+    color: #e2e8f0;
+    word-break: break-all;
+  }
+  .link-card.hf .link-value { color: #fde68a; }
+  .link-sub { font-size: 12px; color: #94a3b8; margin-top: 3px; }
+
+  .footer-note {
+    margin-top: 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #64748b;
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ================= HEADER ================= -->
+  <header class="header">
+    <div>
+      <div class="eyebrow">Smart OCR MLOps · Vue d'ensemble</div>
+      <h1>Pipeline OCR — <span>Architecture complète</span></h1>
+      <div class="subtitle">
+        Reconnaissance de texte manuscrit &amp; imprimé · <b>CRNN ResNet18 + BiLSTM + CTC</b> · Cycle MLOps de bout en bout
+      </div>
+    </div>
+    <div class="badges">
+      <span class="badge">PyTorch</span>
+      <span class="badge blue">DVC</span>
+      <span class="badge blue">MLflow</span>
+      <span class="badge green">FastAPI</span>
+      <span class="badge">Docker</span>
+      <span class="badge green">GitHub Actions</span>
+      <span class="badge blue">Evidently AI</span>
+      <span class="badge">Gradio · Streamlit</span>
+    </div>
+  </header>
+
+  <!-- ================= ROW 1 : DATA -> TRAIN -> EVAL -> SERVING ================= -->
+  <div class="row">
+
+    <!-- 1. DONNEES -->
+    <div class="card cyan">
+      <div class="card-head">
+        <div class="step">1</div>
+        <h2>Données &amp; Versioning</h2>
+      </div>
+      <div class="tagline">Collecte, prétraitement et versionnage des données (DVC)</div>
+      <ul>
+        <li><b>Sources :</b> synthétique (TRDG) + manuscrit réel (EMNIST / MNIST, ~70k)</li>
+        <li><code>generate_synthetic_data.py</code> · <code>download_real_dataset.py</code></li>
+        <li><code>preprocessing.py</code> : niveaux de gris, débruitage, <b>CLAHE</b>, redimensionnement <b>32×256</b></li>
+        <li><code>split_dataset.py</code> : <b>Train 80% / Val 10% / Test 10%</b></li>
+        <li><code>params.yaml</code> · <code>dvc.yaml</code> · cache DVC (<code>data/raw</code>, <code>processed</code>, <code>splits</code>)</li>
+      </ul>
+      <div class="pill-row">
+        <span class="pill">data/raw</span>
+        <span class="pill">data/processed</span>
+        <span class="pill">data/splits</span>
+      </div>
+    </div>
+
+    <div class="arrow">
+      <svg viewBox="0 0 30 24" fill="none"><path d="M2 12h24M18 4l8 8-8 8" stroke="#818cf8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+
+    <!-- 2. ENTRAINEMENT -->
+    <div class="card violet">
+      <div class="card-head">
+        <div class="step">2</div>
+        <h2>Entraînement &amp; Expériences</h2>
+      </div>
+      <div class="tagline">Modèle CRNN sur-mesure suivi avec MLflow</div>
+      <ul>
+        <li><b>Architecture :</b> ResNet18 (backbone) → Projection → <b>2×BiLSTM</b> (256) → <b>CTC Loss</b></li>
+        <li>Augmentation : rotation, décalage, zoom, luminosité, bruit, transformation élastique</li>
+        <li>Adam · Cosine LR · gradient clipping · early stopping (<b>30 epochs</b>, batch 32)</li>
+        <li><code>src/train.py</code> → suivi <b>MLflow</b> : params, métriques, artefacts (<code>mlruns/</code>)</li>
+        <li>Expérience : <code>smart-ocr-manuscrit</code></li>
+      </ul>
+      <div class="pill-row">
+        <span class="pill">PyTorch</span>
+        <span class="pill">CTCLoss</span>
+        <span class="pill">MLflow</span>
+      </div>
+    </div>
+
+    <div class="arrow">
+      <svg viewBox="0 0 30 24" fill="none"><path d="M2 12h24M18 4l8 8-8 8" stroke="#818cf8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+
+    <!-- 3. EVALUATION -->
+    <div class="card green">
+      <div class="card-head">
+        <div class="step">3</div>
+        <h2>Évaluation &amp; Artefacts</h2>
+      </div>
+      <div class="tagline">Mesure de performance et sélection du meilleur modèle</div>
+      <ul>
+        <li><code>src/evaluate.py</code> : <b>CER</b>, <b>WER</b>, <b>Accuracy</b>, confiance moyenne</li>
+        <li>Résultats : <b>CER 16.9%</b> · WER 42.5% · Acc 57.5% · Confiance 92.5%</li>
+        <li><code>models/best_model.pt</code> (meilleur checkpoint)</li>
+        <li><code>model_metadata.json</code> · <code>metrics.json</code> · <code>evaluation_metrics.json</code></li>
+        <li>Décodage <b>CTC Greedy</b> ou <b>Beam Search</b> (largeur 5)</li>
+      </ul>
+      <div class="pill-row">
+        <span class="pill">CER / WER</span>
+        <span class="pill">best_model.pt</span>
+        <span class="pill">mlruns/</span>
+      </div>
+    </div>
+
+    <div class="arrow">
+      <svg viewBox="0 0 30 24" fill="none"><path d="M2 12h24M18 4l8 8-8 8" stroke="#818cf8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+
+    <!-- 4. SERVING / API -->
+    <div class="card">
+      <div class="card-head">
+        <div class="step">4</div>
+        <h2>Serving &amp; Endpoint API</h2>
+      </div>
+      <div class="tagline">Exposition du modèle via FastAPI + interfaces web</div>
+      <ul>
+        <li><code>POST /predict</code> (image) → texte, confiance, latence</li>
+        <li><code>GET /health</code> · <code>GET /model-info</code> · UI web <code>/</code></li>
+        <li><code>api/main.py</code> + <code>model_loader.py</code> (singleton) → <code>OCRPredictor</code></li>
+        <li>Moteurs : <b>CRNN PyTorch</b> + fallback <b>EasyOCR</b></li>
+        <li><b>Docker :</b> <code>Dockerfile</code> + <code>docker-compose.yml</code> (API, MLflow, Monitoring UI) · <code>render.yaml</code></li>
+      </ul>
+      <div class="pill-row">
+        <span class="pill">FastAPI</span>
+        <span class="pill">Uvicorn</span>
+        <span class="pill">Docker</span>
+        <span class="pill">Swagger /docs</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ================= ROW 2 : DEPLOYMENT <- MONITORING <- RETRAINING ================= -->
+  <div class="row" style="margin-top: 26px;">
+
+    <!-- 5. DEPLOIEMENT -->
+    <div class="card amber">
+      <div class="card-head">
+        <div class="step">5</div>
+        <h2>Déploiement &amp; CI/CD</h2>
+      </div>
+      <div class="tagline">Livraison continue et interfaces cloud</div>
+      <ul>
+        <li><b>GitHub Actions :</b> <code>ci.yml</code> (tests pytest + DVC dry) · <code>cd.yml</code> (build &amp; push image GHCR) · <code>train.yml</code> (ré-entraînement manuel)</li>
+        <li><b>Hugging Face Spaces :</b> <code>app.py</code> — interface <b>Gradio</b> (CRNN / EasyOCR, Beam Search)</li>
+        <li><b>Streamlit Cloud :</b> <code>streamlit_app.py</code> — UI glassmorphism, métriques, dashboard MLOps</li>
+        <li>Déploiement final : <b>Hugging Face Spaces</b></li>
+      </ul>
+      <div class="pill-row">
+        <span class="pill">Gradio</span>
+        <span class="pill">Streamlit</span>
+        <span class="pill">GHCR</span>
+        <span class="pill">Hugging Face</span>
+      </div>
+    </div>
+
+    <div class="arrow">
+      <svg viewBox="0 0 30 24" fill="none"><path d="M28 12H4M12 4L4 12l8 8" stroke="#818cf8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+
+    <!-- 6. MONITORING -->
+    <div class="card pink">
+      <div class="card-head">
+        <div class="step">6</div>
+        <h2>Monitoring &amp; Drift</h2>
+      </div>
+      <div class="tagline">Surveillance des prédictions en production (Evidently AI)</div>
+      <ul>
+        <li>Chaque appel <code>/predict</code> journalisé par <code>metrics_store.py</code> → <code>production_inferences.jsonl</code></li>
+        <li>Features suivies : <b>confidence</b>, <b>text_length</b>, <b>num_words</b>, <b>latency_ms</b></li>
+        <li><code>evidently_report.py</code> → rapports <b>HTML / JSON</b> (<code>monitoring/reports/</code>)</li>
+        <li><code>alerts.py</code> : seuil de drift (<code>drift_threshold: 0.05</code>) → alerte</li>
+        <li>UI de rapports : port <b>8085</b> (docker-compose)</li>
+      </ul>
+      <div class="pill-row">
+        <span class="pill">Evidently AI</span>
+        <span class="pill">Data Drift</span>
+        <span class="pill">Latence</span>
+      </div>
+    </div>
+
+    <div class="arrow">
+      <svg viewBox="0 0 30 24" fill="none"><path d="M28 12H4M12 4L4 12l8 8" stroke="#818cf8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+
+    <!-- 7. RETRAINING -->
+    <div class="card violet">
+      <div class="card-head">
+        <div class="step">7</div>
+        <h2>Rétraining Automatique</h2>
+      </div>
+      <div class="tagline">Boucle d'amélioration continue (Champion / Challenger)</div>
+      <ul>
+        <li>Drift détecté → <code>src/retraining.py</code> lance un <b>challenger</b></li>
+        <li>Comparaison <b>CER challenger vs champion</b></li>
+        <li>Promotion si gain ≥ <b>2%</b> (<code>improvement_threshold: 0.02</code>)</li>
+        <li>Mise à jour <code>best_model.pt</code> + <code>model_metadata.json</code> → redéploiement</li>
+        <li>Déclenchement : <code>alerts.py</code> / workflow <code>train.yml</code></li>
+      </ul>
+      <div class="pill-row">
+        <span class="pill">Auto-retraining</span>
+        <span class="pill">Champion vs Challenger</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ================= FEEDBACK LOOP ================= -->
+  <div class="loop">
+    <div class="ico">↺</div>
+    <div>
+      <b>Boucle de rétraining :</b> Drift détecté &nbsp;→&nbsp; Ré-entraînement CRNN &nbsp;→&nbsp; Évaluation CER/WER &nbsp;→&nbsp; Promotion si amélioration &nbsp;→&nbsp; Mise à jour API &amp; Hugging Face Spaces
+    </div>
+    <div class="sep" style="margin-left:auto; font-weight:700; white-space:nowrap;">MLOps fermé</div>
+  </div>
+
+  <!-- ================= LINKS ================= -->
+  <div class="links">
+    <div class="link-card">
+      <div class="link-icon">⌥</div>
+      <div>
+        <div class="link-label">Repository — Code de l'IA &amp; Endpoint API</div>
+        <div class="link-value">github.com/Rabeveloniaina/smart-ocr-mlops</div>
+        <div class="link-sub">src/ (CRNN, train, evaluate, predict, retraining) · api/ (FastAPI) · dvc.yaml · params.yaml · Dockerfile</div>
+      </div>
+    </div>
+    <div class="link-card hf">
+      <div class="link-icon">⌂</div>
+      <div>
+        <div class="link-label">Lien Hugging Face Spaces — Déploiement final</div>
+        <div class="link-value">huggingface.co/spaces/Rabeveloniaina/smart-ocr-mlops</div>
+        <div class="link-sub">Application Gradio (app.py) : CRNN PyTorch sur-mesure + EasyOCR · Beam Search · transcription en temps réel</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-note">
+    <span>Smart OCR MLOps Pipeline · CRNN (ResNet18 + BiLSTM + CTC)</span>
+    <span>Document généré le 29/12/2026 · Architecture complète de bout en bout</span>
+  </div>
+
+</div>
+</body>
+</html>

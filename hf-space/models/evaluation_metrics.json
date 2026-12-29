@@ -1,0 +1,49 @@
+{
+  "cer": 0.169,
+  "wer": 0.425,
+  "accuracy": 0.575,
+  "avg_confidence": 92.53,
+  "samples_evaluated": 200,
+  "predictions_sample": [
+    {
+      "target": "60",
+      "predicted": "60"
+    },
+    {
+      "target": "50",
+      "predicted": "50"
+    },
+    {
+      "target": "10",
+      "predicted": "10"
+    },
+    {
+      "target": "007",
+      "predicted": "07"
+    },
+    {
+      "target": "001",
+      "predicted": "01"
+    },
+    {
+      "target": "999",
+      "predicted": "9"
+    },
+    {
+      "target": "80",
+      "predicted": "80"
+    },
+    {
+      "target": "80",
+      "predicted": "80"
+    },
+    {
+      "target": "80",
+      "predicted": "80"
+    },
+    {
+      "target": "456",
+      "predicted": "456"
+    }
+  ]
+}
