@@ -178,12 +178,18 @@ st.markdown(STYLING_CSS, unsafe_allow_html=True)
 # ---------------------------------------------------------------------------
 # Chargement optimisé du modèle via Cache Streamlit
 # ---------------------------------------------------------------------------
+# Clé de version du cache : à incrémenter dès que OCRPredictor / src.predict change,
+# pour forcer Streamlit Cloud à recréer l'instance (évite de réutiliser un ancien
+# objet sans le paramètre engine=... après un redéploiement).
+PREDICTOR_CACHE_VERSION = "2026-12-29-engine-v2"
+
+
 @st.cache_resource(show_spinner="⚡ Initialisation du pipeline OCR & Modèles...")
-def load_ocr_predictor():
+def load_ocr_predictor(cache_version: str):
     return OCRPredictor()
 
 
-predictor = load_ocr_predictor()
+predictor = load_ocr_predictor(PREDICTOR_CACHE_VERSION)
 
 
 # ---------------------------------------------------------------------------
@@ -194,8 +200,9 @@ st.markdown(
     <div class="hero-card">
         <div class="hero-title">✨ Smart OCR MLOps</div>
         <div class="hero-subtitle">
-            Système intelligent de reconnaissance de texte manuscrit et imprimé 
-            propulsé par l'architecture <b>CRNN (ResNet18 + BiLSTM + CTC)</b> entraînée sur 70 000+ données réelles.
+            Système intelligent de reconnaissance de texte manuscrit et imprimé.
+            Moteur <b>CRNN (ResNet18 + BiLSTM + CTC)</b> spécialisé chiffres manuscrits
+            (MNIST, 2 000 échantillons réels) et moteur <b>EasyOCR</b> pour le texte libre.
         </div>
         <div class="badge-container">
             <span class="mlops-badge green">🟢 Précision CER : 16.9%</span>
@@ -217,8 +224,12 @@ with st.sidebar:
 
     engine_choice = st.radio(
         "Moteur de Reconnaissance :",
-        options=["🤖 CRNN Sur-Mesure (PyTorch + CTC)", "🌐 EasyOCR (Moteur Généraliste)"],
+        options=["🤖 CRNN Sur-Mesure (Chiffres manuscrits)", "🌐 EasyOCR (Texte libre / Généraliste)"],
         index=0
+    )
+    st.caption(
+        "ℹ️ Le CRNN sur-mesure a été entraîné uniquement sur des chiffres MNIST (0-9) : "
+        "il reconnaît des nombres/codes. Pour du texte alphabétique libre, sélectionnez EasyOCR."
     )
 
     st.markdown("---")
@@ -230,8 +241,8 @@ with st.sidebar:
     st.markdown("---")
     st.subheader("📊 Métriques du Modèle")
     st.caption("**Modèle Actuel :** CRNN ResNet18 + 2xBiLSTM")
-    st.caption("**Dataset :** 70 000 scans manuscrits réelles (MNIST / IAM)")
-    st.caption("**CER Validation :** 2.18% | **Test Acc :** 57.5%")
+    st.caption("**Dataset CRNN :** 2 000 nombres manuscrits réels (MNIST 0-9)")
+    st.caption("**CER Test :** 16.9% | **Accuracy Test :** 57.5% (chiffres)")
     st.caption("**Frameworks :** PyTorch 2.0 · MLflow · DVC")
 
 
