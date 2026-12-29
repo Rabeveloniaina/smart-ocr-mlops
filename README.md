@@ -124,3 +124,5 @@ pytest
 ```bash
 docker-compose up --build -d
 ```
+Test d'entrainement - Azarya
+Efa 77% de precision
