@@ -1,49 +1,49 @@
 {
-  "cer": 0.169,
-  "wer": 0.425,
-  "accuracy": 0.575,
-  "avg_confidence": 92.53,
-  "samples_evaluated": 200,
+  "cer": 0.3226,
+  "wer": 0.7468,
+  "accuracy": 0.257,
+  "samples_evaluated": 1000,
   "predictions_sample": [
     {
-      "target": "60",
-      "predicted": "60"
+      "target": "'85a",
+      "predicted": "185a"
     },
     {
-      "target": "50",
-      "predicted": "50"
+      "target": "MON PROJET",
+      "predicted": "MON PROJET"
     },
     {
-      "target": "10",
-      "predicted": "10"
+      "target": "4",
+      "predicted": "4"
     },
     {
-      "target": "007",
-      "predicted": "07"
+      "target": "0wjy3ouc96",
+      "predicted": "0wivy3ouc96"
     },
     {
-      "target": "001",
-      "predicted": "01"
+      "target": "g9zpqoj",
+      "predicted": "g9gpqoj"
     },
     {
-      "target": "999",
-      "predicted": "9"
+      "target": "82i",
+      "predicted": "B21"
     },
     {
-      "target": "80",
-      "predicted": "80"
+      "target": "HELLO",
+      "predicted": "HELLO"
     },
     {
-      "target": "80",
-      "predicted": "80"
+      "target": "zyj-c.",
+      "predicted": "Jj c"
     },
     {
-      "target": "80",
-      "predicted": "80"
+      "target": "I:4'o5",
+      "predicted": "L4o5"
     },
     {
-      "target": "456",
-      "predicted": "456"
+      "target": "2R3K;",
+      "predicted": "206"
     }
-  ]
+  ],
+  "avg_confidence": 92.83
 }

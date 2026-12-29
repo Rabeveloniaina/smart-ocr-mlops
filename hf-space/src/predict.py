@@ -103,7 +103,7 @@ class OCRPredictor:
 
         start_time = cv2.getTickCount()
         
-        # N'utiliser EasyOCR que si explicitement demandé
+        # Le CRNN est le moteur par défaut ; EasyOCR uniquement si engine="easyocr"
         if engine == "easyocr" and self.easy_reader is not None:
             try:
                 ocr_results = self.easy_reader.readtext(raw_img)
@@ -116,6 +116,7 @@ class OCRPredictor:
                         if clean_t:
                             lines_text.append(clean_t)
                             confs.append(prob * 100)
+
                             pts = [[int(pt[0]), int(pt[1])] for pt in bbox] if isinstance(bbox, (list, tuple, np.ndarray)) else []
                             boxes.append({"text": clean_t, "confidence": round(float(prob * 100), 1), "box": pts})
                     if lines_text:
@@ -129,7 +130,7 @@ class OCRPredictor:
                             "details": boxes
                         }
             except Exception as e:
-                logger.warning(f"EasyOCR error, fallback to Custom CRNN: {e}")
+                logger.warning(f"EasyOCR error, using CRNN: {e}")
 
         if not self.weights_loaded:
             logger.warning("CRNN sans poids entraînés : résultat non fiable")

@@ -96,8 +96,9 @@ with gr.Blocks(
     gr.Markdown(
         """
         # ✨ Smart OCR — Reconnaissance de Texte Manuscrit & Imprimé
-        ### Démonstration Cloud MLOps (PyTorch + CRNN / ResNet18 + CTC & EasyOCR)
+        ### Démonstration Cloud MLOps (PyTorch + CRNN alphanumérique / ResNet18 + CTC & EasyOCR)
         Téléversez une image de document manuscrit ou imprimé pour obtenir une transcription instantanée.
+        Le modèle CRNN sur-mesure reconnaît lettres (a-z, A-Z), chiffres et ponctuation ; EasyOCR couvre le texte libre complexe.
         """
     )
 

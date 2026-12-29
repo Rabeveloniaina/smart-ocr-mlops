@@ -323,8 +323,8 @@
       </div>
       <div class="tagline">Collecte, prétraitement et versionnage des données (DVC)</div>
       <ul>
-        <li><b>Sources :</b> synthétique (TRDG) + manuscrit réel (EMNIST / MNIST, ~70k)</li>
-        <li><code>generate_synthetic_data.py</code> · <code>download_real_dataset.py</code></li>
+        <li><b>Sources :</b> dataset alphanumérique <b>10 000 images</b> — MNIST (chiffres) + EMNIST Letters (lettres) + polices Windows PIL / OpenCV Hershey</li>
+        <li><code>download_real_dataset.py</code> · split 8 000 train / 1 000 val / 1 000 test, 71 caractères couverts</li>
         <li><code>preprocessing.py</code> : niveaux de gris, débruitage, <b>CLAHE</b>, redimensionnement <b>32×256</b></li>
         <li><code>split_dataset.py</code> : <b>Train 80% / Val 10% / Test 10%</b></li>
         <li><code>params.yaml</code> · <code>dvc.yaml</code> · cache DVC (<code>data/raw</code>, <code>processed</code>, <code>splits</code>)</li>
@@ -350,8 +350,9 @@
       <ul>
         <li><b>Architecture :</b> ResNet18 (backbone) → Projection → <b>2×BiLSTM</b> (256) → <b>CTC Loss</b></li>
         <li>Augmentation : rotation, décalage, zoom, luminosité, bruit, transformation élastique</li>
-        <li>Adam · Cosine LR · gradient clipping · early stopping (<b>30 epochs</b>, batch 32)</li>
-        <li><code>src/train.py</code> → suivi <b>MLflow</b> : params, métriques, artefacts (<code>mlruns/</code>)</li>
+        <li>Entraînement 3 phases : <code>head</code> (CNN gelé, cache features) → <code>finetune</code> end-to-end → <code>finalize</code></li>
+        <li>Adam · Cosine LR · gradient clipping · CTC Loss sur <b>72 classes</b> (71 caractères + blank)</li>
+        <li><code>scripts/train_alphanumeric.py</code> → suivi <b>MLflow</b> : params, métriques, artefacts (<code>mlruns/</code>)</li>
         <li>Expérience : <code>smart-ocr-manuscrit</code></li>
       </ul>
       <div class="pill-row">
@@ -374,7 +375,7 @@
       <div class="tagline">Mesure de performance et sélection du meilleur modèle</div>
       <ul>
         <li><code>src/evaluate.py</code> : <b>CER</b>, <b>WER</b>, <b>Accuracy</b>, confiance moyenne</li>
-        <li>Résultats : <b>CER 16.9%</b> · WER 42.5% · Acc 57.5% · Confiance 92.5%</li>
+        <li>Résultats (test, 1 000 images) : <b>CER 32.3%</b> · WER 74.7% · Acc 25.7% · Confiance 92.8%</li>
         <li><code>models/best_model.pt</code> (meilleur checkpoint)</li>
         <li><code>model_metadata.json</code> · <code>metrics.json</code> · <code>evaluation_metrics.json</code></li>
         <li>Décodage <b>CTC Greedy</b> ou <b>Beam Search</b> (largeur 5)</li>

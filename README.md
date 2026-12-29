@@ -24,7 +24,8 @@ Le projet implémente un cycle de vie MLOps complet :
 
 ### Composants techniques
 
-- **Modèle** : CRNN (ResNet18 backbone + BiLSTM + CTC Loss)
+- **Modèle** : CRNN alphanumérique (ResNet18 backbone + BiLSTM + CTC Loss) — lettres, chiffres et ponctuation
+- **Dataset** : 10 000 échantillons (8 000 train / 1 000 val / 1 000 test) combinant MNIST, EMNIST Letters et polices système
 - **Data Versioning** : DVC (`dvc.yaml`, `params.yaml`)
 - **Tracking des expériences** : MLflow
 - **Serving** : FastAPI REST API (`/predict`, `/health`, `/model-info`)
@@ -57,8 +58,11 @@ smart-ocr-mlops/
 │   ├── evidently_report.py
 │   └── metrics_store.py
 ├── scripts/
-│   ├── generate_synthetic_data.py
+│   ├── download_real_dataset.py
+│   ├── train_alphanumeric.py
 │   └── split_dataset.py
+├── assets/
+│   └── examples/
 ├── src/
 │   ├── data/
 │   │   ├── augmentation.py

@@ -6,6 +6,7 @@ Visualisation des zones de texte et Tableau de bord MLOps.
 
 import time
 import json
+from pathlib import Path
 import streamlit as st
 import numpy as np
 import cv2
@@ -181,7 +182,7 @@ st.markdown(STYLING_CSS, unsafe_allow_html=True)
 # Clé de version du cache : à incrémenter dès que OCRPredictor / src.predict change,
 # pour forcer Streamlit Cloud à recréer l'instance (évite de réutiliser un ancien
 # objet sans le paramètre engine=... après un redéploiement).
-PREDICTOR_CACHE_VERSION = "2026-12-29-engine-v2"
+PREDICTOR_CACHE_VERSION = "2026-12-29-alnum-v3"
 
 
 @st.cache_resource(show_spinner="⚡ Initialisation du pipeline OCR & Modèles...")
@@ -193,19 +194,49 @@ predictor = load_ocr_predictor(PREDICTOR_CACHE_VERSION)
 
 
 # ---------------------------------------------------------------------------
+# Métriques et exemples chargés depuis les artefacts du modèle
+# ---------------------------------------------------------------------------
+def _load_json_artifact(path: str) -> dict:
+    try:
+        p = Path(path)
+        if p.exists():
+            return json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        pass
+    return {}
+
+
+MODEL_METRICS = _load_json_artifact("models/evaluation_metrics.json")
+MODEL_METADATA = _load_json_artifact("models/model_metadata.json")
+
+if MODEL_METRICS:
+    CER_BADGE = f"CER Test : {MODEL_METRICS.get('cer', 0) * 100:.2f}%"
+    ACC_TEST = f"{MODEL_METRICS.get('accuracy', 0) * 100:.2f}%"
+    WER_TEST = f"{MODEL_METRICS.get('wer', 0) * 100:.2f}%"
+    TEST_SAMPLES = MODEL_METRICS.get("samples_evaluated", 0)
+else:
+    CER_BADGE = "CER Test : N/A"
+    ACC_TEST = "N/A"
+    WER_TEST = "N/A"
+    TEST_SAMPLES = 0
+DATASET_VERSION = MODEL_METADATA.get("dataset", "Alphanumeric OCR (MNIST + EMNIST Letters + polices)")
+
+
+# ---------------------------------------------------------------------------
 # Hero Header
 # ---------------------------------------------------------------------------
 st.markdown(
-    """
+    f"""
     <div class="hero-card">
         <div class="hero-title">✨ Smart OCR MLOps</div>
         <div class="hero-subtitle">
             Système intelligent de reconnaissance de texte manuscrit et imprimé.
-            Moteur <b>CRNN (ResNet18 + BiLSTM + CTC)</b> spécialisé chiffres manuscrits
-            (MNIST, 2 000 échantillons réels) et moteur <b>EasyOCR</b> pour le texte libre.
+            Moteur <b>CRNN (ResNet18 + BiLSTM + CTC)</b> entraîné sur un dataset
+            <b>alphanumérique</b> (lettres, chiffres et ponctuation — MNIST + EMNIST Letters + polices)
+            et moteur <b>EasyOCR</b> pour le texte libre.
         </div>
         <div class="badge-container">
-            <span class="mlops-badge green">🟢 Précision CER : 16.9%</span>
+            <span class="mlops-badge green">🟢 {CER_BADGE}</span>
             <span class="mlops-badge blue">⚡ Inférence PyTorch + CTC</span>
             <span class="mlops-badge">📦 DVC & MLflow Tracked</span>
             <span class="mlops-badge blue">🐳 Docker & GitHub Actions CI/CD</span>
@@ -224,12 +255,13 @@ with st.sidebar:
 
     engine_choice = st.radio(
         "Moteur de Reconnaissance :",
-        options=["🤖 CRNN Sur-Mesure (Chiffres manuscrits)", "🌐 EasyOCR (Texte libre / Généraliste)"],
+        options=["🤖 CRNN Sur-Mesure (Alphanumérique)", "🌐 EasyOCR (Texte libre / Généraliste)"],
         index=0
     )
     st.caption(
-        "ℹ️ Le CRNN sur-mesure a été entraîné uniquement sur des chiffres MNIST (0-9) : "
-        "il reconnaît des nombres/codes. Pour du texte alphabétique libre, sélectionnez EasyOCR."
+        "ℹ️ Le CRNN sur-mesure est entraîné sur un dataset alphanumérique "
+        "(lettres majuscules/minuscules, chiffres, ponctuation) : il reconnaît du texte "
+        "manuscrit et imprimé court. EasyOCR reste disponible pour du texte libre complexe."
     )
 
     st.markdown("---")
@@ -240,10 +272,11 @@ with st.sidebar:
 
     st.markdown("---")
     st.subheader("📊 Métriques du Modèle")
-    st.caption("**Modèle Actuel :** CRNN ResNet18 + 2xBiLSTM")
-    st.caption("**Dataset CRNN :** 2 000 nombres manuscrits réels (MNIST 0-9)")
-    st.caption("**CER Test :** 16.9% | **Accuracy Test :** 57.5% (chiffres)")
-    st.caption("**Frameworks :** PyTorch 2.0 · MLflow · DVC")
+    st.caption("**Modèle Actuel :** CRNN ResNet18 + 2xBiLSTM (alphanumérique)")
+    st.caption("**Dataset CRNN :** 10 000 échantillons (8 000 train / 1 000 val / 1 000 test)")
+    st.caption(f"**CER Test :** {CER_BADGE.replace('CER Test : ', '')} | **WER :** {WER_TEST} | **Accuracy :** {ACC_TEST}")
+    st.caption(f"**Évaluation :** {TEST_SAMPLES} échantillons de test · {DATASET_VERSION}")
+    st.caption("**Frameworks :** PyTorch · MLflow · DVC")
 
 
 # ---------------------------------------------------------------------------
@@ -259,17 +292,42 @@ with col_input:
         type=["png", "jpg", "jpeg", "webp", "bmp"]
     )
 
-    # Exemples d'images pré-chargées pour test rapide
+    # Exemples d'images pré-packagées pour test rapide (compatibles Cloud)
     st.caption("Ou essayez un exemple de test rapide :")
     example_cols = st.columns(3)
 
+    example_dir = Path("assets/examples")
+    examples = []
+    try:
+        manifest_path = example_dir / "manifest.json"
+        if manifest_path.exists():
+            examples = json.loads(manifest_path.read_text(encoding="utf-8"))
+        # Fallback : premiers exemples du split de test local si présents
+        if not examples:
+            test_labels_path = Path("data/splits/test/labels.json")
+            test_images_dir = Path("data/splits/test/images")
+            if test_labels_path.exists():
+                labels = json.loads(test_labels_path.read_text(encoding="utf-8"))
+                for fname in sorted(labels.keys())[:3]:
+                    if (test_images_dir / fname).exists():
+                        examples.append({
+                            "file": str(test_images_dir / fname),
+                            "label": labels[fname],
+                        })
+    except Exception:
+        examples = []
+
     sample_img = None
-    if example_cols[0].button("📄 Manuscrit 1"):
-        sample_img = "data/splits/test/images/sample_00001.png"
-    if example_cols[1].button("📄 Manuscrit 2"):
-        sample_img = "data/splits/test/images/sample_00002.png"
-    if example_cols[2].button("📄 Code Chiffres"):
-        sample_img = "data/splits/test/images/sample_00003.png"
+    for idx, col in enumerate(example_cols):
+        if idx >= len(examples):
+            break
+        ex = examples[idx]
+        ex_file = Path(ex["file"])
+        if not ex_file.is_absolute() and not ex_file.exists():
+            ex_file = example_dir / ex["file"]
+        short_label = (ex.get("label") or ex_file.stem)[:16]
+        if col.button(f"📄 {short_label}", key=f"example_{idx}"):
+            sample_img = str(ex_file)
 
     image_to_process = None
 

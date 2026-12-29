@@ -1,10 +1,13 @@
 {
   "model_name": "CRNN",
   "backbone": "resnet18",
-  "version": "1.0.0",
-  "trained_at": "2026-08-30 19:47:49",
-  "dataset": "Synthetic OCR",
-  "best_cer": "2.18%",
-  "mlflow_run_id": "ce72ffa9ee884505beb46a8eb415ee14",
+  "version": "2.0.0",
+  "trained_at": "2026-12-30 01:40:53",
+  "dataset": "Alphanumeric OCR (MNIST 0-9 + EMNIST Letters + polices systeme)",
+  "charset_size": 71,
+  "num_classes": 72,
+  "best_val_cer": "31.36%",
+  "test_cer": "32.26%",
+  "test_accuracy": "25.70%",
   "status": "production-ready"
 }

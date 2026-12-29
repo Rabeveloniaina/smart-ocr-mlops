@@ -1,8 +1,8 @@
 stages:
   generate_data:
-    cmd: python scripts/generate_synthetic_data.py
+    cmd: python scripts/download_real_dataset.py
     deps:
-      - scripts/generate_synthetic_data.py
+      - scripts/download_real_dataset.py
       - params.yaml
     params:
       - data.charset

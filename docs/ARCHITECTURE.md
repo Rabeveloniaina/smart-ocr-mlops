@@ -14,18 +14,18 @@
 ```mermaid
 flowchart LR
     subgraph DATA["1. Données & Versioning (DVC)"]
-        A1[Sources synthétiques TRDG + manuscrit réel EMNIST/MNIST] --> A2[preprocessing.py<br/>CLAHE, débruitage, 32x256]
+        A1[Dataset alphanumérique 10k<br/>MNIST + EMNIST Letters + polices Windows/OpenCV] --> A2[preprocessing.py<br/>CLAHE, débruitage, 32x256]
         A2 --> A3[split_dataset.py<br/>Train 80% / Val 10% / Test 10%]
         A4[params.yaml · dvc.yaml · cache DVC]
     end
 
     subgraph TRAIN["2. Entraînement (PyTorch + MLflow)"]
-        B1[CRNN<br/>ResNet18 → 2xBiLSTM → CTC Loss] --> B2[train.py<br/>Adam, Cosine LR, Early Stopping]
+        B1[CRNN alphanumérique<br/>ResNet18 → 2xBiLSTM → CTC Loss (72 classes)] --> B2[train_alphanumeric.py<br/>head cache → finetune → finalize]
         B2 --> B3[MLflow<br/>params, métriques, artefacts]
     end
 
     subgraph EVAL["3. Évaluation & Artefacts"]
-        C1[evaluate.py<br/>CER 16.9% · WER 42.5% · Acc 57.5%] --> C2[models/best_model.pt<br/>model_metadata.json · metrics.json]
+        C1[evaluate.py<br/>CER 32.3% · WER 74.7% · Acc 25.7%] --> C2[models/best_model.pt<br/>model_metadata.json · metrics.json]
     end
 
     subgraph SERVE["4. Serving & Endpoint API"]
@@ -70,8 +70,10 @@ flowchart LR
 
 ## Performances actuelles
 
-- **CER (test)** : 16.9 %
-- **WER (test)** : 42.5 %
-- **Accuracy (test)** : 57.5 %
-- **Confiance moyenne** : 92.53 %
-- **Modèle** : CRNN — ResNet18 + 2×BiLSTM (256) + CTC Loss
+- **Dataset** : 10 000 images alphanumériques (8 000 train / 1 000 val / 1 000 test, 71 caractères)
+- **CER (test)** : 32.26 %
+- **WER (test)** : 74.68 %
+- **Accuracy (test)** : 25.70 %
+- **Confiance moyenne** : 92.83 %
+- **Modèle** : CRNN alphanumérique — ResNet18 + 2×BiLSTM (256) + CTC Loss (72 classes)
+- **Entraînement** : 3 phases (`head` CNN gelé → `finetune` end-to-end → `finalize`)

@@ -1,0 +1,38 @@
+{
+  "HELLO OCR": {
+    "predicted": "HELLO OCR",
+    "confidence": 95.6
+  },
+  "Smart OCR 2026": {
+    "predicted": "Smat OCR 2026",
+    "confidence": 92.5
+  },
+  "Bonjour Monde": {
+    "predicted": "8onjoun honde",
+    "confidence": 89.4
+  },
+  "2026": {
+    "predicted": "2026",
+    "confidence": 99.5
+  },
+  "007": {
+    "predicted": "007",
+    "confidence": 99.6
+  },
+  "REF-001": {
+    "predicted": "REF: 001",
+    "confidence": 97.4
+  },
+  "Bonjour, Monde!": {
+    "predicted": "Bontour Mondel",
+    "confidence": 87.6
+  },
+  "BIENVENUE 2026": {
+    "predicted": "BENVENUE 2026",
+    "confidence": 92.3
+  },
+  "Total 120": {
+    "predicted": "Tetal 120",
+    "confidence": 93.2
+  }
+}
