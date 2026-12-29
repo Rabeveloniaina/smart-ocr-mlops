@@ -27,3 +27,12 @@ def test_preprocessor_blank_padding():
     
     assert processed.shape == (32, 128)
     assert processed[:, 40:].mean() == 255.0
+
+def test_preprocess_invalid_image_bytes():
+    preprocessor = ImagePreprocessor(
+        target_height=32,
+        target_width=128
+    )
+
+    with pytest.raises(ValueError, match="Invalid image bytes"):
+        preprocessor.preprocess_from_bytes(b"not an image")
