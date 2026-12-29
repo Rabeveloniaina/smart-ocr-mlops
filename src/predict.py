@@ -49,6 +49,7 @@ class OCRPredictor:
             model_path = self.params["training"]["best_model_path"]
         
         self.model_path = Path(model_path)
+        self.weights_loaded = self.model_path.exists()
         self.model = self._load_model()
         self.model.to(self.device)
         self.model.eval()
@@ -80,8 +81,13 @@ class OCRPredictor:
         self,
         image_input: Union[str, bytes, np.ndarray],
         use_beam_search: bool = False,
-        beam_width: int = 5
+        beam_width: int = 5,
+        engine: str = "crnn"
     ) -> Dict[str, Any]:
+        engine = (engine or "crnn").lower()
+        if engine not in ("crnn", "easyocr"):
+            raise ValueError("engine must be 'crnn' or 'easyocr'")
+
         if isinstance(image_input, (str, Path)):
             raw_img = cv2.imread(str(image_input))
         elif isinstance(image_input, bytes):
@@ -97,7 +103,8 @@ class OCRPredictor:
 
         start_time = cv2.getTickCount()
         
-        if self.easy_reader is not None:
+        # Le CRNN est le moteur par défaut ; EasyOCR uniquement si engine="easyocr"
+        if engine == "easyocr" and self.easy_reader is not None:
             try:
                 ocr_results = self.easy_reader.readtext(raw_img)
                 if ocr_results:
@@ -124,6 +131,9 @@ class OCRPredictor:
                         }
             except Exception as e:
                 logger.warning(f"EasyOCR error, using CRNN: {e}")
+
+        if not self.weights_loaded:
+            logger.warning("CRNN sans poids entraînés : résultat non fiable")
 
         gray = self.preprocessor.to_grayscale(raw_img)
         lines = self.preprocessor.segment_lines(gray)

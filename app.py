@@ -5,6 +5,10 @@ Interface moderne avec thème Soft Indigo, métriques dynamiques et décodage CT
 
 import os
 import io
+try:
+    import spaces  
+except ImportError:
+    spaces = None
 import time
 import gradio as gr
 import numpy as np
@@ -17,6 +21,11 @@ from src.predict import OCRPredictor
 # Initialisation du prédicteur OCR
 predictor = OCRPredictor()
 
+def gpu(fn):
+    return spaces.GPU(fn) if spaces else fn
+
+
+@gpu
 def perform_ocr(image, engine_type="CRNN PyTorch (Sur-mesure)", use_beam_search=False):
     """
     Fonction d'inférence appelée par l'interface Gradio
@@ -26,6 +35,9 @@ def perform_ocr(image, engine_type="CRNN PyTorch (Sur-mesure)", use_beam_search=
 
     try:
         t0 = time.time()
+
+        if "CRNN" in engine_type and not predictor.weights_loaded:
+            return "Modèle CRNN absent : ajoutez models/best_model.pt", "0.0 %", "-- ms", "Erreur"
 
         if isinstance(image, Image.Image):
             img_np = np.array(image)
@@ -43,7 +55,7 @@ def perform_ocr(image, engine_type="CRNN PyTorch (Sur-mesure)", use_beam_search=
             avg_conf = float(np.mean(confs)) if confs else 0.0
             engine_used = "EasyOCR (ResNet + LSTM + CTC)"
         else:
-            result = predictor.predict_image(img_np, use_beam_search=use_beam_search)
+            result = predictor.predict_image(img_np, use_beam_search=use_beam_search, engine="crnn")
             duration_ms = (time.time() - t0) * 1000
             full_text = result.get("text", "")
             if not full_text.strip():

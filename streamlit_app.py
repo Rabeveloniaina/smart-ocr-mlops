@@ -282,33 +282,22 @@ with col_output:
             with st.spinner("Analyse neuronale et extraction du texte en cours..."):
                 t_start = time.time()
 
-                if "EasyOCR" in engine_choice:
-                    # Exécution avec EasyOCR
-                    if predictor.easy_reader is not None:
-                        ocr_res = predictor.easy_reader.readtext(img_np, detail=1)
-                        elapsed_ms = (time.time() - t_start) * 1000
-                        lines = [t.strip() for (_, t, p) in ocr_res if t.strip()]
-                        confs = [p * 100 for (_, t, p) in ocr_res if t.strip()]
-                        final_text = "\n".join(lines) if lines else "(Aucun texte détecté)"
-                        avg_conf = float(np.mean(confs)) if confs else 0.0
-                        engine_used = "EasyOCR (ResNet + LSTM + CTC)"
-                        details = [{"text": t, "confidence": round(p*100, 1)} for (_, t, p) in ocr_res]
-                    else:
-                        st.error("EasyOCR non initialisé. Passage au modèle CRNN.")
-                        res = predictor.predict_image(img_np, use_beam_search=use_beam, beam_width=beam_width)
-                        final_text = res["text"]
-                        avg_conf = res["confidence"]
-                        elapsed_ms = res["latency_ms"]
-                        engine_used = res["engine"]
-                        details = res.get("details", [])
-                else:
-                    # Exécution avec le modèle sur-mesure CRNN
-                    res = predictor.predict_image(img_np, use_beam_search=use_beam, beam_width=beam_width)
-                    final_text = res["text"]
-                    avg_conf = res["confidence"]
-                    elapsed_ms = res["latency_ms"]
-                    engine_used = res["engine"]
-                    details = res.get("details", [])
+                selected_engine = "easyocr" if "EasyOCR" in engine_choice else "crnn"
+                res = predictor.predict_image(
+                    img_np,
+                    use_beam_search=use_beam,
+                    beam_width=beam_width,
+                    engine=selected_engine
+                )
+
+                final_text = res.get("text", "")
+                if not final_text.strip():
+                    final_text = "(Aucun texte détecté avec un seuil de confiance suffisant)"
+
+                avg_conf = res.get("confidence", 0.0)
+                elapsed_ms = res.get("latency_ms", (time.time() - t_start) * 1000)
+                engine_used = res.get("engine", "Custom CRNN (PyTorch + CTC)")
+                details = res.get("details", [])
 
                 # Affichage des métriques clés
                 m_col1, m_col2, m_col3 = st.columns(3)

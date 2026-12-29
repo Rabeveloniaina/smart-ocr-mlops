@@ -58,7 +58,7 @@ async def health_check():
     return HealthResponse(
         status="healthy",
         uptime_seconds=round(uptime, 2),
-        model_loaded=predictor.model is not None,
+        model_loaded=predictor.weights_loaded,
         device=str(predictor.device),
         version="1.0.0"
     )
@@ -91,7 +91,8 @@ async def get_model_info():
 )
 async def predict_handwriting(
     file: UploadFile = File(...),
-    use_beam_search: bool = Query(False)
+    use_beam_search: bool = Query(False),
+    engine: str = Query("crnn", pattern="^(crnn|easyocr)$")
 ):
     if not file.content_type.startswith("image/"):
         raise HTTPException(
@@ -104,7 +105,7 @@ async def predict_handwriting(
         image_bytes = await file.read()
         
         predictor = model_manager.get_predictor()
-        result = predictor.predict_image(image_bytes, use_beam_search=use_beam_search)
+        result = predictor.predict_image(image_bytes, use_beam_search=use_beam_search, engine=engine)
         
         duration_ms = (time.time() - t0) * 1000
         

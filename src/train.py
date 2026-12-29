@@ -162,10 +162,22 @@ def main():
                 patience_counter = 0
                 logger.info(f"New best CER: {best_cer*100:.2f}%. Saving model...")
                 
+                # Checkpoint complet (avec état optimiseur) pour reprise éventuelle,
+                # conservé dans models/checkpoints/ (ignoré par Git).
                 torch.save({
                     "epoch": epoch,
                     "model_state_dict": model.state_dict(),
                     "optimizer_state_dict": optimizer.state_dict(),
+                    "val_cer": val_cer,
+                    "val_wer": val_wer,
+                    "val_acc": val_acc,
+                    "charset": charset,
+                }, str(checkpoint_dir / "best_checkpoint_full.pt"))
+
+                # Modèle d'inférence léger (~56 Mo, < 100 Mo limite GitHub)
+                torch.save({
+                    "epoch": epoch,
+                    "model_state_dict": model.state_dict(),
                     "val_cer": val_cer,
                     "val_wer": val_wer,
                     "val_acc": val_acc,
