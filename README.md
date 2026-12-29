@@ -124,3 +124,4 @@ pytest
 ```bash
 docker-compose up --build -d
 ```
+Test d'entrainement - Azarya
