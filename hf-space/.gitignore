@@ -1,6 +1,0 @@
-__pycache__/
-*.pyc
-.venv/
-
-# Poids copiés depuis ../models/best_model.pt pour l'upload HF Spaces
-models/*.pt

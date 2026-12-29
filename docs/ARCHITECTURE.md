@@ -7,7 +7,7 @@
 ## Liens
 
 - **Repository (code de l'IA + endpoint API)** : https://github.com/Rabeveloniaina/smart-ocr-mlops
-- **Déploiement final (Hugging Face Spaces, Gradio)** : https://huggingface.co/spaces/Rabeveloniaina/smart-ocr-mlops
+- **Déploiement final (Hugging Face Spaces, Gradio)** : https://huggingface.co/spaces/rabeveloniaina/smart-ocr-mlops
 
 ## Pipeline de bout en bout
 

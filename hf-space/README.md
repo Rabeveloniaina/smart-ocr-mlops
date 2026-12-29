@@ -1,14 +1,14 @@
 ---
 title: Smart OCR MLOps
 emoji: ✨
-colorFrom: "#4f46e5"
-colorTo: "#10b981"
+colorFrom: indigo
+colorTo: green
 sdk: gradio
 sdk_version: 5.49.1
 app_file: app.py
 pinned: false
 license: mit
-short_description: OCR manuscrit & imprimé — CRNN PyTorch (ResNet18 + BiLSTM + CTC) + EasyOCR
+short_description: "OCR manuscrit/imprimé : CRNN PyTorch + EasyOCR"
 ---
 
 # Smart OCR MLOps — Démonstration Hugging Face Spaces
@@ -21,6 +21,8 @@ Application **Gradio** de reconnaissance de texte manuscrit et imprimé.
 - **Métriques (test)** : CER 16.9 % · WER 42.5 % · Accuracy 57.5 % · Confiance moyenne 92.5 %
 - **Repository complet (code IA, API FastAPI, DVC, MLflow, Docker, CI/CD)** :
   https://github.com/Rabeveloniaina/smart-ocr-mlops
+- **Space Hugging Face** :
+  https://huggingface.co/spaces/rabeveloniaina/smart-ocr-mlops
 
 ## Utilisation
 

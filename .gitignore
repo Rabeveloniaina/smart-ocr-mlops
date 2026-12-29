@@ -55,6 +55,7 @@ models/*.pt
 models/*.pth
 models/*.onnx
 models/checkpoints/
+hf-space/models/*.pt
 
 # Monitoring temp reports
 monitoring/reports/

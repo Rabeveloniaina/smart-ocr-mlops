@@ -5,6 +5,10 @@ Interface moderne avec thème Soft Indigo, métriques dynamiques et décodage CT
 
 import os
 import io
+try:
+    import spaces  # ZeroGPU : à importer avant PyTorch
+except ImportError:
+    spaces = None
 import time
 import gradio as gr
 import numpy as np
@@ -17,6 +21,11 @@ from src.predict import OCRPredictor
 # Initialisation du prédicteur OCR
 predictor = OCRPredictor()
 
+def gpu(fn):
+    return spaces.GPU(fn) if spaces else fn
+
+
+@gpu
 def perform_ocr(image, engine_type="CRNN PyTorch (Sur-mesure)", use_beam_search=False):
     """
     Fonction d'inférence appelée par l'interface Gradio
@@ -26,6 +35,18 @@ def perform_ocr(image, engine_type="CRNN PyTorch (Sur-mesure)", use_beam_search=
 
     try:
         t0 = time.time()
+
+        if "CRNN" in engine_type and not predictor.weights_loaded:
+            return "Modèle CRNN absent : ajoutez models/best_model.pt", "0.0 %", "-- ms", "Erreur"
+
+        if spaces is not None and "CRNN" in engine_type:
+            try:
+                import torch
+                if torch.cuda.is_available() and predictor.device.type != "cuda":
+                    predictor.device = torch.device("cuda")
+                    predictor.model.to(predictor.device)
+            except Exception as gpu_exc:
+                logger.warning(f"GPU ZeroGPU indisponible, fallback CPU: {gpu_exc}")
 
         if isinstance(image, Image.Image):
             img_np = np.array(image)

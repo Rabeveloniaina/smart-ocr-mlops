@@ -20,7 +20,7 @@ Le projet implémente un cycle de vie MLOps complet :
 ```
 
 - **Repository** : https://github.com/Rabeveloniaina/smart-ocr-mlops
-- **Déploiement final (Hugging Face Spaces)** : https://huggingface.co/spaces/Rabeveloniaina/smart-ocr-mlops
+- **Déploiement final (Hugging Face Spaces)** : https://huggingface.co/spaces/rabeveloniaina/smart-ocr-mlops
 
 ### Composants techniques
 
@@ -139,8 +139,10 @@ Le dossier prêt à déployer se trouve dans [`hf-space/`](hf-space/). Guide com
 
 ```powershell
 .\.venv\Scripts\hf.exe auth login
-.\.venv\Scripts\hf.exe repo create Rabeveloniaina/smart-ocr-mlops --repo-type space --space-sdk gradio --public
-.\.venv\Scripts\hf.exe upload Rabeveloniaina/smart-ocr-mlops .\hf-space . --repo-type space
+.\.venv\Scripts\hf.exe repos create rabeveloniaina/smart-ocr-mlops --type space --sdk gradio --flavor zero-a10g --public --exist-ok
+.\.venv\Scripts\hf.exe upload rabeveloniaina/smart-ocr-mlops .\hf-space . --repo-type space
 ```
 
-Application en ligne : https://huggingface.co/spaces/Rabeveloniaina/smart-ocr-mlops
+> Sur un compte gratuit, la création d'un Space Gradio sur `cpu-basic` renvoie `402 Payment Required` (PRO requis) ; le flavor `zero-a10g` (ZeroGPU) fonctionne sans PRO.
+
+Application en ligne : https://huggingface.co/spaces/rabeveloniaina/smart-ocr-mlops

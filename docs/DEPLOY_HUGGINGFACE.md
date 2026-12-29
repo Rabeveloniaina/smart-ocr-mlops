@@ -47,22 +47,18 @@ Ouvrir un terminal **dans le dossier `smart-ocr-mlops/`** :
 # 1. Se connecter à Hugging Face (coller le token quand demandé)
 .\.venv\Scripts\hf.exe auth login
 
-# 2. Créer le Space (SDK Gradio, CPU basic gratuit, public)
-.\.venv\Scripts\hf.exe repo create Rabeveloniaina/smart-ocr-mlops --repo-type space --space-sdk gradio --public
+# 2. Créer le Space (SDK Gradio, ZeroGPU gratuit, public)
+.\.venv\Scripts\hf.exe repos create rabeveloniaina/smart-ocr-mlops --type space --sdk gradio --flavor zero-a10g --public --exist-ok
 
 # 3. Envoyer tous les fichiers du dossier hf-space/ vers le Space
-.\.venv\Scripts\hf.exe upload Rabeveloniaina/smart-ocr-mlops .\hf-space . --repo-type space
+.\.venv\Scripts\hf.exe upload rabeveloniaina/smart-ocr-mlops .\hf-space . --repo-type space
 ```
 
-Alternative en une seule commande (crée le Space s'il n'existe pas) :
-
-```powershell
-.\.venv\Scripts\hf.exe upload Rabeveloniaina/smart-ocr-mlops .\hf-space . --repo-type space
-```
+> **Note compte gratuit** : depuis 2026, héberger un Space Gradio/Docker sur `cpu-basic` nécessite un abonnement PRO (`402 Payment Required`). Le flavor `zero-a10g` (ZeroGPU) reste accessible sans PRO ; l'application doit contenir au moins une fonction décorée `@spaces.GPU` (c'est le cas dans `hf-space/app.py`).
 
 Le Space se construit automatiquement (installation des dépendances + chargement du modèle). Suivre l'avancement dans l'onglet **Logs** du Space.
 
-**URL finale** : https://huggingface.co/spaces/Rabeveloniaina/smart-ocr-mlops
+**URL finale** : https://huggingface.co/spaces/rabeveloniaina/smart-ocr-mlops
 
 > Si le Space existe déjà : l'étape 2 est inutile, l'étape 3 met à jour les fichiers.
 
@@ -75,7 +71,7 @@ Le Space se construit automatiquement (installation des dépendances + chargemen
    - **Space name** : `smart-ocr-mlops`
    - **License** : MIT
    - **Select the Space SDK** : **Gradio**
-   - **Space hardware** : **CPU basic · Free**
+   - **Space hardware** : **ZeroGPU** (`zero-a10g`)
    - **Visibility** : Public
 3. Cliquer sur **Create Space**.
 4. Onglet **Files** → **Add file** → **Upload files** :
@@ -92,7 +88,7 @@ Le Space se construit automatiquement (installation des dépendances + chargemen
 git lfs install
 
 # Cloner le Space (créé vide depuis l'interface web)
-git clone https://huggingface.co/spaces/Rabeveloniaina/smart-ocr-mlops
+git clone https://huggingface.co/spaces/rabeveloniaina/smart-ocr-mlops
 cd smart-ocr-mlops
 
 # Copier le contenu du dossier hf-space/
@@ -107,7 +103,7 @@ git push
 
 ## Vérification
 
-- Page du Space : `https://huggingface.co/spaces/Rabeveloniaina/smart-ocr-mlops`
+- Page du Space : `https://huggingface.co/spaces/rabeveloniaina/smart-ocr-mlops`
 - Application en ligne : `https://rabeveloniaina-smart-ocr-mlops.hf.space`
 - Tester : téléverser une image → choisir **CRNN PyTorch (Sur-mesure)** → **⚡ Transcrire le texte**.
 
@@ -115,6 +111,8 @@ git push
 
 | Problème | Solution |
 |---|---|
+| `402 Payment Required` à la création | Le compte est gratuit : créer un Space sur `cpu-basic` exige PRO ; utiliser `--flavor zero-a10g` (ZeroGPU) |
+| `No @spaces.GPU function detected during startup` | Le Space ZeroGPU exige une fonction décorée `@spaces.GPU` (présente dans `hf-space/app.py`) |
 | Build bloqué / dépendances trop lourdes | Vérifier que `requirements.txt` du Space est bien celui de `hf-space/` (version CPU de PyTorch, sans MLflow/DVC/Streamlit) |
 | `best_model.pt` manquant ou vide | Utiliser `hf upload` (gère Git LFS automatiquement) ou vérifier `.gitattributes` |
 | Premier démarrage lent | Normal : EasyOCR télécharge ses poids au premier lancement ; le CRNN se charge en quelques secondes |
