@@ -182,7 +182,7 @@ st.markdown(STYLING_CSS, unsafe_allow_html=True)
 # Clé de version du cache : à incrémenter dès que OCRPredictor / src.predict change,
 # pour forcer Streamlit Cloud à recréer l'instance (évite de réutiliser un ancien
 # objet sans le paramètre engine=... après un redéploiement).
-PREDICTOR_CACHE_VERSION = "2026-12-29-alnum-v3"
+PREDICTOR_CACHE_VERSION = "2026-12-30-alnum-v4"
 
 
 @st.cache_resource(show_spinner="⚡ Initialisation du pipeline OCR & Modèles...")
