@@ -99,9 +99,12 @@ class SplitDataset(Dataset):
     """Dataset OCR à partir des splits, avec augmentation optionnelle."""
 
     def __init__(self, split: str, params: dict, augment: bool = False,
-                 seed: int = 0):
+                 seed: int = 0, split_dir=None):
         data = params["data"]
-        split_dir = Path(data["splits_dir"]) / split
+        if split_dir is not None:
+            split_dir = Path(split_dir)
+        else:
+            split_dir = Path(data["splits_dir"]) / split
         if not split_dir.is_absolute():
             split_dir = ROOT / split_dir
         self.base = OCRDataset(
@@ -416,9 +419,12 @@ def run_finetune_phase(args, params, device, decoder):
     model = load_model_from_checkpoint(init_path, device)
     logger.info(f"Fine-tuning depuis {init_path}")
 
-    train_ds = SplitDataset("train", params, augment=True, seed=5000)
-    val_ds = SplitDataset("val", params, augment=False)
+    train_ds = SplitDataset("train", params, augment=True, seed=5000,
+                            split_dir=getattr(args, "train_dir", None))
+    val_ds = SplitDataset("val", params, augment=False,
+                          split_dir=getattr(args, "val_dir", None))
     N_train = len(train_ds)
+    logger.info(f"Finetune datasets : train={N_train} images | val={len(val_ds)} images")
 
     cnn_params, head_params = [], []
     for name, p in model.named_parameters():
@@ -614,8 +620,12 @@ def run_finalize_phase(args, params, device, decoder):
     logger.info(f"Modèle sauvegardé : {best_path} ({best_path.stat().st_size / 1e6:.1f} MB)")
 
     # Évaluation test end-to-end sur les images raw avec le preprocessing d'inférence
-    split_dir = Path(params["data"]["splits_dir"]) / "test"
+    split_dir = Path(getattr(args, "test_dir", None) or (Path(params["data"]["splits_dir"]) / "test"))
+    if not split_dir.is_absolute():
+        split_dir = ROOT / split_dir
     raw_dir = Path(params["data"]["raw_dir"])
+    if not raw_dir.is_absolute():
+        raw_dir = ROOT / raw_dir
     labels_path = split_dir / "labels.json"
     with open(labels_path, "r", encoding="utf-8") as f:
         test_labels = json.load(f)
@@ -625,25 +635,29 @@ def run_finalize_phase(args, params, device, decoder):
         denoise=True,
     )
 
-    targets, preds, confs = [], [], []
-    t0 = time.time()
-    for fname, text in tqdm(test_labels.items(), desc="Test end-to-end"):
-        raw_candidates = [raw_dir / "images" / fname, split_dir / "images" / fname]
-        img_path = next((p for p in raw_candidates if p.exists()), None)
-        if img_path is None:
-            continue
-        img = cv2.imread(str(img_path), cv2.IMREAD_GRAYSCALE)
-        if img is None:
-            continue
-        pred, conf = predict_gray_image(model, img, preprocessor, decoder, device)
-        targets.append(text)
-        preds.append(pred)
-        confs.append(conf)
-    test_metrics = compute_metrics(preds, targets, confs)
-    logger.info(
-        f"Test end-to-end ({time.time() - t0:.0f}s) : CER={test_metrics['cer'] * 100:.2f}% | "
-        f"WER={test_metrics['wer'] * 100:.2f}% | Acc={test_metrics['accuracy'] * 100:.2f}%"
-    )
+    def _evaluate_dir(eval_dir: Path, labels: dict, desc: str):
+        targs, prds, cfs = [], [], []
+        t_start = time.time()
+        for fname, text in tqdm(labels.items(), desc=desc):
+            raw_candidates = [raw_dir / "images" / fname, eval_dir / "images" / fname]
+            img_path = next((p for p in raw_candidates if p.exists()), None)
+            if img_path is None:
+                continue
+            img = cv2.imread(str(img_path), cv2.IMREAD_GRAYSCALE)
+            if img is None:
+                continue
+            pred, conf = predict_gray_image(model, img, preprocessor, decoder, device)
+            targs.append(text)
+            prds.append(pred)
+            cfs.append(conf)
+        met = compute_metrics(prds, targs, cfs)
+        logger.info(
+            f"{desc} ({time.time() - t_start:.0f}s) : CER={met['cer'] * 100:.2f}% | "
+            f"WER={met['wer'] * 100:.2f}% | Acc={met['accuracy'] * 100:.2f}%"
+        )
+        return met
+
+    test_metrics = _evaluate_dir(split_dir, test_labels, "Test end-to-end")
     print(
         f"TEST: CER={test_metrics['cer'] * 100:.2f}% WER={test_metrics['wer'] * 100:.2f}% "
         f"ACC={test_metrics['accuracy'] * 100:.2f}% avg_conf={test_metrics.get('avg_confidence')}",
@@ -651,6 +665,25 @@ def run_finalize_phase(args, params, device, decoder):
     )
     with open(ROOT / "models" / "evaluation_metrics.json", "w", encoding="utf-8") as f:
         json.dump(test_metrics, f, indent=2, ensure_ascii=False)
+
+    extra_metrics = None
+    if getattr(args, "extra_test_dir", None):
+        extra_dir = Path(args.extra_test_dir)
+        if not extra_dir.is_absolute():
+            extra_dir = ROOT / extra_dir
+        extra_labels_path = extra_dir / "labels.json"
+        if extra_labels_path.exists():
+            with open(extra_labels_path, "r", encoding="utf-8") as f:
+                extra_labels = json.load(f)
+            extra_metrics = _evaluate_dir(extra_dir, extra_labels, "Test cursive")
+            print(
+                f"CURSIVE TEST: CER={extra_metrics['cer'] * 100:.2f}% "
+                f"WER={extra_metrics['wer'] * 100:.2f}% ACC={extra_metrics['accuracy'] * 100:.2f}% "
+                f"samples={extra_metrics['samples_evaluated']}",
+                flush=True,
+            )
+            with open(ROOT / "models" / "evaluation_cursive.json", "w", encoding="utf-8") as f:
+                json.dump(extra_metrics, f, indent=2, ensure_ascii=False)
 
     # Démos sur des images générées (style interface / documents)
     demos = {}
@@ -682,26 +715,49 @@ def run_finalize_phase(args, params, device, decoder):
             metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
         except Exception:
             metrics = {}
+    def _count_samples(directory):
+        if not directory:
+            return None
+        p = Path(directory)
+        if not p.is_absolute():
+            p = ROOT / p
+        lp = p / "labels.json"
+        if not lp.exists():
+            return None
+        try:
+            return len(json.loads(lp.read_text(encoding="utf-8")))
+        except Exception:
+            return None
+
+    train_samples = _count_samples(getattr(args, "train_dir", None)) or 8000
+    val_samples = _count_samples(getattr(args, "val_dir", None)) or 1000
     metrics.update({
         "best_val_cer": best_cer,
         "test_cer": test_metrics["cer"],
         "test_wer": test_metrics["wer"],
         "test_accuracy": test_metrics["accuracy"],
-        "train_samples": 8000,
-        "val_samples": 1000,
-        "test_samples": len(targets),
-        "dataset": "Alphanumeric OCR (MNIST + EMNIST Letters + polices systeme)",
+        "train_samples": train_samples,
+        "val_samples": val_samples,
+        "test_samples": test_metrics.get("samples_evaluated", 0),
+        "dataset": "Alphanumeric OCR (MNIST + EMNIST Letters + polices systeme) + mots manuscrits/cursifs",
         "updated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
     })
+    if extra_metrics is not None:
+        metrics.update({
+            "cursive_test_cer": extra_metrics["cer"],
+            "cursive_test_wer": extra_metrics["wer"],
+            "cursive_test_accuracy": extra_metrics["accuracy"],
+            "cursive_test_samples": extra_metrics.get("samples_evaluated", 0),
+        })
     with open(metrics_path, "w", encoding="utf-8") as f:
         json.dump(metrics, f, indent=2)
 
     metadata = {
         "model_name": "CRNN",
         "backbone": "resnet18",
-        "version": "2.0.0",
+        "version": "2.1.0",
         "trained_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "dataset": "Alphanumeric OCR (MNIST 0-9 + EMNIST Letters + polices systeme)",
+        "dataset": "Alphanumeric OCR (MNIST 0-9 + EMNIST Letters + polices systeme) + mots manuscrits/cursifs",
         "charset_size": len(charset),
         "num_classes": len(charset) + 1,
         "best_val_cer": f"{(best_cer or 0) * 100:.2f}%",
@@ -732,6 +788,14 @@ def main():
     parser.add_argument("--base-model", default=str(ROOT / "models" / "best_model.pt"))
     parser.add_argument("--init-model", default=str(ROOT / "models" / "best_model.pt"))
     parser.add_argument("--model-to-finalize", default=None)
+    parser.add_argument("--train-dir", default=None,
+                        help="Répertoire train alternatif (images + labels.json), ex. data/ft_mix/train")
+    parser.add_argument("--val-dir", default=None,
+                        help="Répertoire val alternatif (images + labels.json), ex. data/ft_mix/val")
+    parser.add_argument("--test-dir", default=None,
+                        help="Répertoire test alternatif pour finalize")
+    parser.add_argument("--extra-test-dir", default=None,
+                        help="Répertoire de test supplémentaire (ex. cursive) évalué dans finalize")
     args = parser.parse_args()
 
     torch.set_num_interop_threads(1)

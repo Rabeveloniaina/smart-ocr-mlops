@@ -258,11 +258,26 @@ with st.sidebar:
         options=["🤖 CRNN Sur-Mesure (Alphanumérique)", "🌐 EasyOCR (Texte libre / Généraliste)"],
         index=0
     )
-    st.caption(
-        "ℹ️ Le CRNN sur-mesure est entraîné sur un dataset alphanumérique "
-        "(lettres majuscules/minuscules, chiffres, ponctuation) : il reconnaît du texte "
-        "manuscrit et imprimé court. EasyOCR reste disponible pour du texte libre complexe."
+    st.warning(
+        "⚠️ **CRNN : texte court imprimé/majuscules — utilisez EasyOCR pour les "
+        "manuscrits cursifs.**\n\n"
+        "Le CRNN sur-mesure est limité aux lignes courtes (≤ 16 caractères), sans accents "
+        "ni écriture cursive liée. Sélectionnez **🌐 EasyOCR** pour les documents manuscrits "
+        "cursifs ou multi-lignes.",
+        icon="⚠️",
     )
+    with st.expander("ℹ️ Pourquoi cette limite ?"):
+        st.markdown(
+            "- Le CRNN a été entraîné sur un dataset **synthétique de lignes courtes** "
+            "(mots/codes, 71 caractères : a-z, A-Z, 0-9, ponctuation, sans accents).\n"
+            "- Les glyphes manuscrits viennent d'EMNIST **majuscules** ; les minuscules "
+            "cursives liées d'un paragraphe réel sont hors de sa distribution.\n"
+            "- Une amélioration récente ajoute un fine-tuning sur des **mots manuscrits/cursifs** "
+            "et une reconnaissance **mot par mot**, mais un paragraphe cursif complet reste "
+            "du ressort d'EasyOCR.\n"
+            "- Le CER affiché est mesuré sur le dataset de test synthétique, pas sur "
+            "des documents manuscrits réels."
+        )
 
     st.markdown("---")
     st.subheader("🎛️ Hyperparamètres")
@@ -272,8 +287,8 @@ with st.sidebar:
 
     st.markdown("---")
     st.subheader("📊 Métriques du Modèle")
-    st.caption("**Modèle Actuel :** CRNN ResNet18 + 2xBiLSTM (alphanumérique)")
-    st.caption("**Dataset CRNN :** 10 000 échantillons (8 000 train / 1 000 val / 1 000 test)")
+    st.caption("**Modèle Actuel :** CRNN ResNet18 + 2xBiLSTM (alphanumérique + mots manuscrits)")
+    st.caption("**Dataset CRNN :** alphanumérique (MNIST + EMNIST + polices) + mots manuscrits/cursifs")
     st.caption(f"**CER Test :** {CER_BADGE.replace('CER Test : ', '')} | **WER :** {WER_TEST} | **Accuracy :** {ACC_TEST}")
     st.caption(f"**Évaluation :** {TEST_SAMPLES} échantillons de test · {DATASET_VERSION}")
     st.caption("**Frameworks :** PyTorch · MLflow · DVC")
@@ -399,6 +414,13 @@ with col_output:
                 )
 
                 st.caption(f"Moteur utilisé : **{engine_used}**")
+                if selected_engine == "crnn":
+                    st.warning(
+                        "⚠️ **Limite CRNN** : texte court imprimé/majuscules — resultat peu fiable "
+                        "sur un manuscrit cursif ou un document multi-lignes. Relancez avec "
+                        "**🌐 EasyOCR** pour ce type d'image.",
+                        icon="⚠️",
+                    )
 
                 # Téléchargement du résultat
                 st.download_button(

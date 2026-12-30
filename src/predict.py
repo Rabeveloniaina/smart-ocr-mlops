@@ -140,26 +140,52 @@ class OCRPredictor:
 
         predicted_texts = []
         confidences = []
+        details = []
 
-        for line_img in lines:
-            img_processed = self.preprocessor.preprocess_image(line_img, enhance_contrast=True)
-            img_norm = img_processed.astype(np.float32) / 255.0
+        def _decode_processed(processed_img: np.ndarray):
+            img_norm = processed_img.astype(np.float32) / 255.0
             tensor = torch.from_numpy(img_norm).unsqueeze(0).unsqueeze(0)
             tensor = (tensor - 0.5) / 0.5
             tensor = tensor.to(self.device)
-
             with torch.no_grad():
                 log_probs = self.model(tensor)
-
             results = self.decoder.decode_batch(
                 log_probs,
                 use_beam_search=use_beam_search,
                 beam_width=beam_width
             )
             res: DecodingResult = results[0]
-            if res.text.strip():
-                predicted_texts.append(res.text.strip())
-                confidences.append(res.confidence)
+            return res.text.strip(), res.confidence
+
+        for line_img in lines:
+            # Segmentation mot par mot : indispensable pour les lignes longues /
+            # manuscrites multi-mots (T=32 limites du CRNN en pleine ligne).
+            words = self.preprocessor.segment_words(line_img)
+            if len(words) > 1:
+                word_results = []
+                for word_img in words:
+                    proc = self.preprocessor.preprocess_image(
+                        word_img, enhance_contrast=True, center=True
+                    )
+                    word_text, word_conf = _decode_processed(proc)
+                    if word_text:
+                        word_results.append((word_text, word_conf))
+                if word_results:
+                    line_text = " ".join(t for t, _ in word_results)
+                    line_conf = float(np.mean([c for _, c in word_results]))
+                    predicted_texts.append(line_text)
+                    confidences.append(line_conf)
+                    details.append({"text": line_text, "confidence": line_conf})
+                continue
+
+            img_processed = self.preprocessor.preprocess_image(
+                line_img, enhance_contrast=True, center=False
+            )
+            line_text, line_conf = _decode_processed(img_processed)
+            if line_text:
+                predicted_texts.append(line_text)
+                confidences.append(line_conf)
+                details.append({"text": line_text, "confidence": line_conf})
 
         elapsed_ms = (cv2.getTickCount() - start_time) / cv2.getTickFrequency() * 1000.0
         final_text = "\n".join(predicted_texts) if predicted_texts else ""
@@ -171,7 +197,7 @@ class OCRPredictor:
             "num_lines": len(lines),
             "latency_ms": round(elapsed_ms, 1),
             "engine": "Custom CRNN (PyTorch + CTC)",
-            "details": [{"text": t, "confidence": c} for t, c in zip(predicted_texts, confidences)]
+            "details": details
         }
 
 

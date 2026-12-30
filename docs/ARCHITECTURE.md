@@ -25,7 +25,7 @@ flowchart LR
     end
 
     subgraph EVAL["3. Évaluation & Artefacts"]
-        C1[evaluate.py<br/>CER 32.3% · WER 74.7% · Acc 25.7%] --> C2[models/best_model.pt<br/>model_metadata.json · metrics.json]
+        C1[evaluate.py<br/>CER 26.3% · WER 63.4% · Acc 35.5%] --> C2[models/best_model.pt<br/>model_metadata.json · metrics.json]
     end
 
     subgraph SERVE["4. Serving & Endpoint API"]
@@ -70,10 +70,13 @@ flowchart LR
 
 ## Performances actuelles
 
-- **Dataset** : 10 000 images alphanumériques (8 000 train / 1 000 val / 1 000 test, 71 caractères)
-- **CER (test)** : 32.26 %
-- **WER (test)** : 74.68 %
-- **Accuracy (test)** : 25.70 %
-- **Confiance moyenne** : 92.83 %
-- **Modèle** : CRNN alphanumérique — ResNet18 + 2×BiLSTM (256) + CTC Loss (72 classes)
-- **Entraînement** : 3 phases (`head` CNN gelé → `finetune` end-to-end → `finalize`)
+- **Dataset** : alphanumérique (MNIST/EMNIST/polices) + mots manuscrits/cursifs (polices script) — fine-tuning 9 000 train / 800 val, 71 caractères
+- **CER (test alnum, 1 000 images)** : 26.34 %
+- **WER (test alnum)** : 63.37 %
+- **Accuracy (test alnum)** : 35.50 %
+- **Confiance moyenne** : 93.81 %
+- **Test cursif (300 images)** : CER 29.60 % · WER 60.00 % · Accuracy 32.67 %
+- **Modèle** : CRNN alphanumérique + mots manuscrits — ResNet18 + 2×BiLSTM (256) + CTC Loss (72 classes)
+- **Entraînement** : 3 phases (`head` CNN gelé → `finetune` end-to-end → `finalize`) + fine-tuning mix alnum/cursif
+- **Inférence** : segmentation de lignes et de mots (projection d'encre robuste au papier froissé), décodage mot par mot
+- **Limite** : paragraphes manuscrits cursifs complets → EasyOCR (avertissement explicite dans Streamlit et le Space HF)

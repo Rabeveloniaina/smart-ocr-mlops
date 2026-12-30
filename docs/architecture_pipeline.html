@@ -323,8 +323,8 @@
       </div>
       <div class="tagline">Collecte, prétraitement et versionnage des données (DVC)</div>
       <ul>
-        <li><b>Sources :</b> dataset alphanumérique <b>10 000 images</b> — MNIST (chiffres) + EMNIST Letters (lettres) + polices Windows PIL / OpenCV Hershey</li>
-        <li><code>download_real_dataset.py</code> · split 8 000 train / 1 000 val / 1 000 test, 71 caractères couverts</li>
+        <li><b>Sources :</b> dataset alphanumérique <b>10 000 images</b> — MNIST (chiffres) + EMNIST Letters (lettres) + polices Windows PIL / OpenCV Hershey, complété par <b>4 600 images de mots manuscrits/cursifs</b> (polices script, papier froissé/bruit)</li>
+        <li><code>download_real_dataset.py</code> · <code>generate_cursive_dataset.py</code> · mix fine-tuning 9 000 train / 800 val / 1 000 test + 300 test cursif, 71 caractères couverts</li>
         <li><code>preprocessing.py</code> : niveaux de gris, débruitage, <b>CLAHE</b>, redimensionnement <b>32×256</b></li>
         <li><code>split_dataset.py</code> : <b>Train 80% / Val 10% / Test 10%</b></li>
         <li><code>params.yaml</code> · <code>dvc.yaml</code> · cache DVC (<code>data/raw</code>, <code>processed</code>, <code>splits</code>)</li>
@@ -375,7 +375,9 @@
       <div class="tagline">Mesure de performance et sélection du meilleur modèle</div>
       <ul>
         <li><code>src/evaluate.py</code> : <b>CER</b>, <b>WER</b>, <b>Accuracy</b>, confiance moyenne</li>
-        <li>Résultats (test, 1 000 images) : <b>CER 32.3%</b> · WER 74.7% · Acc 25.7% · Confiance 92.8%</li>
+        <li>Résultats (test alnum, 1 000 images) : <b>CER 26.3%</b> · WER 63.4% · Acc 35.5% · Confiance 93.8%</li>
+        <li>Test cursif (300 images) : <b>CER 29.6%</b> · WER 60.0% · Acc 32.7%</li>
+        <li>Limite : paragraphe manuscrit cursif complet → EasyOCR (avertissement explicite dans l'UI)</li>
         <li><code>models/best_model.pt</code> (meilleur checkpoint)</li>
         <li><code>model_metadata.json</code> · <code>metrics.json</code> · <code>evaluation_metrics.json</code></li>
         <li>Décodage <b>CTC Greedy</b> ou <b>Beam Search</b> (largeur 5)</li>

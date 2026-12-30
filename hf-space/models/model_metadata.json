@@ -1,13 +1,13 @@
 {
   "model_name": "CRNN",
   "backbone": "resnet18",
-  "version": "2.0.0",
-  "trained_at": "2026-12-30 01:40:53",
-  "dataset": "Alphanumeric OCR (MNIST 0-9 + EMNIST Letters + polices systeme)",
+  "version": "2.1.0",
+  "trained_at": "2026-12-30 02:59:02",
+  "dataset": "Alphanumeric OCR (MNIST 0-9 + EMNIST Letters + polices systeme) + mots manuscrits/cursifs",
   "charset_size": 71,
   "num_classes": 72,
-  "best_val_cer": "31.36%",
-  "test_cer": "32.26%",
-  "test_accuracy": "25.70%",
+  "best_val_cer": "27.40%",
+  "test_cer": "26.34%",
+  "test_accuracy": "35.50%",
   "status": "production-ready"
 }

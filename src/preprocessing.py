@@ -31,44 +31,138 @@ class ImagePreprocessor:
             return cv2.cvtColor(image, cv2.COLOR_BGRA2GRAY)
         return image.copy()
 
+    @staticmethod
+    def _ink_mask(gray: np.ndarray) -> np.ndarray:
+        """Masque binaire de l'encre, robuste aux fonds papier froissé/dégradés.
+
+        Soustrait le fond local (flou gaussien) au gris, puis seuille le contraste
+        positif par Otsu : les plis larges et les variations de luminosité sont ignorés.
+        """
+        h, w = gray.shape
+        sigma = max(5.0, min(h, w) / 60.0)
+        bg = cv2.GaussianBlur(gray, (0, 0), sigmaX=sigma)
+        diff = cv2.subtract(bg, gray)
+        otsu_t, _ = cv2.threshold(diff, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        thr = max(float(otsu_t), 12.0)
+        return (diff > thr).astype(np.uint8) * 255
+
     def segment_lines(self, gray: np.ndarray) -> List[np.ndarray]:
         h, w = gray.shape
         if h <= self.target_height * 1.5:
             return [gray]
 
-        blur = cv2.GaussianBlur(gray, (5, 5), 0)
-        _, thresh = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
-
-        proj = np.sum(thresh, axis=1)
-        max_proj = np.max(proj) if len(proj) > 0 else 0
-        if max_proj == 0:
+        mask = self._ink_mask(gray)
+        proj = (mask > 0).sum(axis=1).astype(np.float32)
+        max_proj = float(np.max(proj)) if len(proj) > 0 else 0.0
+        if max_proj <= 0:
             return [gray]
 
-        threshold_val = max_proj * 0.02
-        active = proj > threshold_val
+        # Lissage léger de la projection (comble les trous fins des accents/jambages)
+        k = max(3, int(round(h * 0.012)))
+        kernel = np.ones(k, dtype=np.float32) / k
+        proj_s = np.convolve(proj, kernel, mode="same")
+        threshold_val = max(w * 0.004, max_proj * 0.03)
+        active = proj_s > threshold_val
 
-        line_ranges = []
+        raw_ranges = []
         in_line = False
         start_y = 0
+        margin = max(2, int(round(h * 0.004)))
         for y, is_act in enumerate(active):
             if is_act and not in_line:
                 in_line = True
-                start_y = max(0, y - 3)
+                start_y = max(0, y - margin)
             elif not is_act and in_line:
                 in_line = False
-                end_y = min(h, y + 3)
-                if end_y - start_y >= 12:
-                    line_ranges.append((start_y, end_y))
-
-        if in_line and (h - start_y >= 12):
-            line_ranges.append((start_y, h))
-
-        if not line_ranges:
+                end_y = min(h, y + margin)
+                if end_y - start_y >= 10:
+                    raw_ranges.append((start_y, end_y))
+        if in_line and (h - start_y >= 10):
+            raw_ranges.append((start_y, h))
+        if not raw_ranges:
             return [gray]
 
-        return [gray[sy:ey, :] for sy, ey in line_ranges]
+        # Fusionne les fragments d'une même ligne (points/accents/descendantes)
+        merge_gap = max(4, int(round(h * 0.02)))
+        line_ranges = [list(raw_ranges[0])]
+        for sy, ey in raw_ranges[1:]:
+            if sy - line_ranges[-1][1] <= merge_gap:
+                line_ranges[-1][1] = max(line_ranges[-1][1], ey)
+            else:
+                line_ranges.append([sy, ey])
 
-    def preprocess_image(self, image: np.ndarray, enhance_contrast: bool = True) -> np.ndarray:
+        # Filtre les lignes trop fines (bruit résiduel)
+        line_ranges = [(sy, ey) for sy, ey in line_ranges if ey - sy >= 12]
+        if len(line_ranges) <= 1:
+            return [gray]
+
+        pad_y = max(2, int(round(h * 0.004)))
+        lines = []
+        for sy, ey in line_ranges:
+            y0 = max(0, sy - pad_y)
+            y1 = min(h, ey + pad_y)
+            lines.append(gray[y0:y1, :])
+        return lines
+
+    def segment_words(self, line_img: np.ndarray) -> List[np.ndarray]:
+        """Découpe une ligne de texte en mots via la projection verticale de l'encre.
+
+        Retourne [line_img] si un seul mot (ou aucun) est détecté.
+        """
+        gray = self.to_grayscale(line_img)
+        h, w = gray.shape
+        if h == 0 or w == 0:
+            return [line_img]
+        # Lignes déjà recadrées à la taille modèle (32 px) : le CRNN lit la ligne
+        # entière correctement, la découpe en mots sur si peu de hauteur serait bruyante.
+        if h <= self.target_height * 1.5:
+            return [line_img]
+
+        mask = self._ink_mask(gray)
+        ink_cols = (mask > 0).sum(axis=0).astype(np.float32)
+        threshold = max(1.0, h * 0.03)
+        active = ink_cols > threshold
+
+        runs = []
+        in_run = False
+        sx = 0
+        for x in range(w):
+            if active[x] and not in_run:
+                in_run = True
+                sx = x
+            elif not active[x] and in_run:
+                in_run = False
+                runs.append((sx, x))
+        if in_run:
+            runs.append((sx, w))
+        if not runs:
+            return [line_img]
+
+        # Fusionne les petits espaces intra-mot ; garde les vrais espaces entre mots
+        # (un espace entre mots vaut ~0.18-0.35 hauteur de ligne, un inter-lettre <0.1)
+        gap_thresh = max(5, int(round(h * 0.18)))
+        merged = [list(runs[0])]
+        for rsx, rex in runs[1:]:
+            if rsx - merged[-1][1] < gap_thresh:
+                merged[-1][1] = max(merged[-1][1], rex)
+            else:
+                merged.append([rsx, rex])
+
+        min_word_w = max(3, int(h * 0.08))
+        merged = [m for m in merged if m[1] - m[0] >= min_word_w]
+        if len(merged) <= 1:
+            return [line_img]
+
+        pad = max(2, int(h * 0.12))
+        words = []
+        for wsx, wex in merged:
+            x0 = max(0, wsx - pad)
+            x1 = min(w, wex + pad)
+            words.append(gray[:, x0:x1])
+        return words
+
+    def preprocess_image(self, image: np.ndarray, enhance_contrast: bool = True,
+                         center: bool = False) -> np.ndarray:
         gray = self.to_grayscale(image)
 
         if self.denoise:
@@ -90,7 +184,11 @@ class ImagePreprocessor:
         else:
             resized = cv2.resize(gray, (new_w, self.target_height), interpolation=cv2.INTER_AREA)
             final_image = np.ones((self.target_height, self.target_width), dtype=np.uint8) * 255
-            final_image[:, :new_w] = resized
+            if center:
+                x0 = max(0, (self.target_width - new_w) // 2)
+                final_image[:, x0:x0 + new_w] = resized
+            else:
+                final_image[:, :new_w] = resized
             return final_image
 
     def preprocess_from_path(self, image_path: str) -> np.ndarray:

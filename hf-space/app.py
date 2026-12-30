@@ -56,6 +56,14 @@ def perform_ocr(image, engine_type="CRNN PyTorch (Sur-mesure)", use_beam_search=
             img_np = np.array(Image.open(image))
 
         selected_engine = "easyocr" if "EasyOCR" in engine_type else "crnn"
+        if selected_engine == "crnn":
+            try:
+                gr.Warning(
+                    "Limite CRNN : texte court imprimé/majuscules — resultat peu fiable "
+                    "sur un manuscrit cursif ou multi-lignes. Utilisez EasyOCR pour ce type d'image."
+                )
+            except Exception:
+                pass
         result = predictor.predict_image(
             img_np,
             use_beam_search=use_beam_search,
@@ -99,6 +107,20 @@ with gr.Blocks(
         ### Démonstration Cloud MLOps (PyTorch + CRNN alphanumérique / ResNet18 + CTC & EasyOCR)
         Téléversez une image de document manuscrit ou imprimé pour obtenir une transcription instantanée.
         Le modèle CRNN sur-mesure reconnaît lettres (a-z, A-Z), chiffres et ponctuation ; EasyOCR couvre le texte libre complexe.
+        """
+    )
+
+    gr.Markdown(
+        """
+        > ⚠️ **CRNN : texte court imprimé/majuscules — utilisez EasyOCR pour les manuscrits cursifs.**
+        >
+        > **Pourquoi cette limite ?** Le CRNN sur-mesure est entraîné sur un dataset synthétique
+        > de lignes courtes (≤ 16 caractères, 71 caractères sans accents, glyphes manuscrits
+        > EMNIST en majuscules). L'écriture cursive liée en minuscules d'un paragraphe réel est
+        > hors de sa distribution ; le CER affiché est mesuré sur le test synthétique,
+        > pas sur des manuscrits réels. Un fine-tuning sur des mots manuscrits/cursifs et une
+        > reconnaissance mot par mot améliorent le résultat, mais pour un document manuscrit
+        > cursif ou multi-lignes, sélectionnez **EasyOCR (Généraliste)**.
         """
     )
 

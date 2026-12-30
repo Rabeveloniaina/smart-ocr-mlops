@@ -1,38 +1,38 @@
 {
   "HELLO OCR": {
     "predicted": "HELLO OCR",
-    "confidence": 95.6
+    "confidence": 97.9
   },
   "Smart OCR 2026": {
-    "predicted": "Smat OCR 2026",
-    "confidence": 92.5
+    "predicted": "Smart OCR 2026",
+    "confidence": 95.5
   },
   "Bonjour Monde": {
-    "predicted": "8onjoun honde",
-    "confidence": 89.4
+    "predicted": "Bonjour honde",
+    "confidence": 94.4
   },
   "2026": {
     "predicted": "2026",
-    "confidence": 99.5
+    "confidence": 99.8
   },
   "007": {
     "predicted": "007",
     "confidence": 99.6
   },
   "REF-001": {
-    "predicted": "REF: 001",
-    "confidence": 97.4
+    "predicted": "REF 001",
+    "confidence": 97.2
   },
   "Bonjour, Monde!": {
-    "predicted": "Bontour Mondel",
-    "confidence": 87.6
+    "predicted": "Bonjour hondel",
+    "confidence": 92.5
   },
   "BIENVENUE 2026": {
     "predicted": "BENVENUE 2026",
-    "confidence": 92.3
+    "confidence": 93.6
   },
   "Total 120": {
-    "predicted": "Tetal 120",
-    "confidence": 93.2
+    "predicted": "Total 120",
+    "confidence": 96.2
   }
 }

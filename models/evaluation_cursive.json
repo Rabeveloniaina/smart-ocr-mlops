@@ -1,0 +1,49 @@
+{
+  "cer": 0.296,
+  "wer": 0.6,
+  "accuracy": 0.3267,
+  "samples_evaluated": 300,
+  "predictions_sample": [
+    {
+      "target": "LETTRE",
+      "predicted": "RETTRE"
+    },
+    {
+      "target": "Dont pres",
+      "predicted": "Dont pres"
+    },
+    {
+      "target": "Bonsoir",
+      "predicted": "Ronor"
+    },
+    {
+      "target": "main data",
+      "predicted": "main daitu"
+    },
+    {
+      "target": "Sfkjah",
+      "predicted": "Sfxjah"
+    },
+    {
+      "target": "model",
+      "predicted": "model"
+    },
+    {
+      "target": "JJATBWYA",
+      "predicted": "JAT8WYA"
+    },
+    {
+      "target": "pouvoir",
+      "predicted": "pouvoir"
+    },
+    {
+      "target": "un roman",
+      "predicted": "mn momaun"
+    },
+    {
+      "target": "Notre etre",
+      "predicted": "None ctre"
+    }
+  ],
+  "avg_confidence": 91.77
+}
