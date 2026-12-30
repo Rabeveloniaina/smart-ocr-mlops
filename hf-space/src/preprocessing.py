@@ -46,12 +46,75 @@ class ImagePreprocessor:
         thr = max(float(otsu_t), 12.0)
         return (diff > thr).astype(np.uint8) * 255
 
+    def _estimate_skew_angle(self, gray: np.ndarray) -> float:
+        """Estime l'inclinaison du texte (degrés, convention OpenCV) pour le redresser.
+
+        Maximise la variance de la projection horizontale de l'encre (profil de lignes
+        le plus contrasté) sur une version réduite du masque d'encre.
+        """
+        h, w = gray.shape
+        if min(h, w) < 40:
+            return 0.0
+        max_dim = 360
+        scale = min(1.0, max_dim / max(h, w))
+        if scale < 1.0:
+            small = cv2.resize(gray, (max(1, int(w * scale)), max(1, int(h * scale))),
+                               interpolation=cv2.INTER_AREA)
+        else:
+            small = gray
+        mask = self._ink_mask(small)
+        if (mask > 0).mean() < 0.002:
+            return 0.0
+        sh, sw = mask.shape
+        center = (sw / 2.0, sh / 2.0)
+
+        def _score(angle: float) -> float:
+            m = cv2.getRotationMatrix2D(center, angle, 1.0)
+            rot = cv2.warpAffine(mask, m, (sw, sh), flags=cv2.INTER_NEAREST,
+                                 borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+            proj = (rot > 0).sum(axis=1).astype(np.float32)
+            return float(np.sum(proj ** 2))
+
+        best_angle, best_score = 0.0, -1.0
+        for angle in np.arange(-20.0, 20.01, 1.0):
+            sc = _score(float(angle))
+            if sc > best_score:
+                best_angle, best_score = float(angle), sc
+        for angle in np.arange(best_angle - 1.0, best_angle + 1.001, 0.25):
+            if angle < -20.0 or angle > 20.0:
+                continue
+            sc = _score(float(angle))
+            if sc > best_score:
+                best_angle, best_score = float(angle), sc
+        return best_angle
+
+    @staticmethod
+    def _rotate_bound(img: np.ndarray, angle: float, border_value: int) -> np.ndarray:
+        h, w = img.shape[:2]
+        M = cv2.getRotationMatrix2D((w / 2.0, h / 2.0), angle, 1.0)
+        cos = abs(M[0, 0])
+        sin = abs(M[0, 1])
+        new_w = int(round(h * sin + w * cos))
+        new_h = int(round(h * cos + w * sin))
+        M[0, 2] += new_w / 2.0 - w / 2.0
+        M[1, 2] += new_h / 2.0 - h / 2.0
+        return cv2.warpAffine(img, M, (new_w, new_h), flags=cv2.INTER_LINEAR,
+                              borderMode=cv2.BORDER_CONSTANT, borderValue=border_value)
+
     def segment_lines(self, gray: np.ndarray) -> List[np.ndarray]:
         h, w = gray.shape
         if h <= self.target_height * 1.5:
             return [gray]
 
-        mask = self._ink_mask(gray)
+        # Redressement du texte incliné (manuscrit photographié) avant projection
+        angle = self._estimate_skew_angle(gray)
+        working = gray
+        if abs(angle) >= 0.5:
+            bg_val = int(np.median(gray))
+            working = self._rotate_bound(gray, angle, bg_val)
+        h, w = working.shape
+
+        mask = self._ink_mask(working)
         proj = (mask > 0).sum(axis=1).astype(np.float32)
         max_proj = float(np.max(proj)) if len(proj) > 0 else 0.0
         if max_proj <= 0:
@@ -82,8 +145,9 @@ class ImagePreprocessor:
         if not raw_ranges:
             return [gray]
 
-        # Fusionne les fragments d'une même ligne (points/accents/descendantes)
-        merge_gap = max(4, int(round(h * 0.02)))
+        # Le lissage de projection a déjà comblé les micro-trous : on ne fusionne
+        # que les bandes qui se chevauchent (sinon on perdrait deux lignes voisines).
+        merge_gap = max(1, int(round(h * 0.002)))
         line_ranges = [list(raw_ranges[0])]
         for sy, ey in raw_ranges[1:]:
             if sy - line_ranges[-1][1] <= merge_gap:
@@ -91,17 +155,41 @@ class ImagePreprocessor:
             else:
                 line_ranges.append([sy, ey])
 
-        # Filtre les lignes trop fines (bruit résiduel)
-        line_ranges = [(sy, ey) for sy, ey in line_ranges if ey - sy >= 12]
+        # Filtre le bruit résiduel et les traits décoratifs (vague, flèche) :
+        # une ligne de texte est large et/ou dense.
+        filtered = []
+        for sy, ey in line_ranges:
+            if ey - sy < 12:
+                continue
+            band = mask[sy:ey] > 0
+            cols = np.where(band.any(axis=0))[0]
+            if cols.size == 0:
+                continue
+            ink_w = int(cols[-1] - cols[0] + 1)
+            ink_px = int(band.sum())
+            density = ink_px / max(1.0, float(ink_w * (ey - sy)))
+            iw_ratio = ink_w / float(w)
+            if iw_ratio < 0.25 or (iw_ratio < 0.40 and density < 0.105):
+                continue
+            filtered.append((sy, ey))
+        line_ranges = filtered
         if len(line_ranges) <= 1:
             return [gray]
 
         pad_y = max(2, int(round(h * 0.004)))
+        pad_x = max(3, int(round(w * 0.015)))
         lines = []
         for sy, ey in line_ranges:
             y0 = max(0, sy - pad_y)
             y1 = min(h, ey + pad_y)
-            lines.append(gray[y0:y1, :])
+            band = mask[max(0, sy):min(h, ey)] > 0
+            cols = np.where(band.any(axis=0))[0]
+            if cols.size > 0:
+                x0 = max(0, int(cols[0]) - pad_x)
+                x1 = min(w, int(cols[-1]) + pad_x + 1)
+            else:
+                x0, x1 = 0, w
+            lines.append(working[y0:y1, x0:x1])
         return lines
 
     def segment_words(self, line_img: np.ndarray) -> List[np.ndarray]:
@@ -113,9 +201,9 @@ class ImagePreprocessor:
         h, w = gray.shape
         if h == 0 or w == 0:
             return [line_img]
-        # Lignes déjà recadrées à la taille modèle (32 px) : le CRNN lit la ligne
+        # Images déjà normalisées à la taille modèle (32x256) : le CRNN lit la ligne
         # entière correctement, la découpe en mots sur si peu de hauteur serait bruyante.
-        if h <= self.target_height * 1.5:
+        if h == self.target_height and w == self.target_width:
             return [line_img]
 
         mask = self._ink_mask(gray)

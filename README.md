@@ -27,7 +27,7 @@ Le projet implémente un cycle de vie MLOps complet :
 - **Modèle** : CRNN alphanumérique + mots manuscrits/cursifs (ResNet18 backbone + BiLSTM + CTC Loss) — lettres, chiffres et ponctuation
 - **Dataset** : alphanumérique (MNIST, EMNIST Letters, polices système) + **mots manuscrits/cursifs** (polices script, papier froissé/bruit) ; fine-tuning sur 9 000 images (5 000 alnum + 4 000 cursif), val 800, test 1 000 + test cursif 300
 - **Métriques (test)** : CER **26.34 %** · WER 63.37 % · Accuracy 35.50 % (confiance 93.8 %) ; **test cursif** : CER 29.60 % · WER 60.00 % · Accuracy 32.67 %
-- **Limite CRNN** : lignes courtes imprimées/majuscules et mots manuscrits simples ; pour un paragraphe manuscrit cursif multi-lignes, utiliser **EasyOCR** (l'UI affiche un avertissement explicite). L'inférence segmente les lignes et les mots, et le CRNN reconnaît désormais plusieurs mots sur un paragraphe manuscrit synthétique.
+- **Limite CRNN** : lignes courtes imprimées/majuscules et mots manuscrits simples ; pour un paragraphe manuscrit cursif multi-lignes, utiliser **EasyOCR** (l'UI affiche un avertissement explicite). L'inférence redresse le texte incliné (deskew), segmente les lignes et les mots, et le CRNN reconnaît désormais plusieurs mots sur un paragraphe manuscrit (testé sur une image réelle : 8 lignes détectées, mots lisibles `Vous savez`, `je choisis`, `je tisse patiemment`, `coupera`, `souffle`).
 - **Data Versioning** : DVC (`dvc.yaml`, `params.yaml`)
 - **Tracking des expériences** : MLflow
 - **Serving** : FastAPI REST API (`/predict`, `/health`, `/model-info`)

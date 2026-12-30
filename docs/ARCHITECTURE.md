@@ -78,5 +78,5 @@ flowchart LR
 - **Test cursif (300 images)** : CER 29.60 % · WER 60.00 % · Accuracy 32.67 %
 - **Modèle** : CRNN alphanumérique + mots manuscrits — ResNet18 + 2×BiLSTM (256) + CTC Loss (72 classes)
 - **Entraînement** : 3 phases (`head` CNN gelé → `finetune` end-to-end → `finalize`) + fine-tuning mix alnum/cursif
-- **Inférence** : segmentation de lignes et de mots (projection d'encre robuste au papier froissé), décodage mot par mot
+- **Inférence** : redressement automatique du texte incliné (deskew), segmentation de lignes et de mots (projection d'encre robuste au papier froissé), décodage mot par mot
 - **Limite** : paragraphes manuscrits cursifs complets → EasyOCR (avertissement explicite dans Streamlit et le Space HF)
